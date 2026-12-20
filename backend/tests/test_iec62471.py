@@ -1,4 +1,5 @@
 import json
+from importlib.resources import files
 
 import numpy as np
 import pytest
@@ -39,6 +40,17 @@ def test_spectral_weight_factors_use_their_defined_spectral_bands():
     assert np.isclose(
         factors["k_thermal_icnirp"], 0.5863030882172622, rtol=1e-12
     )
+
+
+def test_reference_spectrum_is_a_packaged_resource(monkeypatch, tmp_path):
+    spectrum = files("solar_glare").joinpath(
+        "data", "IEC60904-3_2019_Table1.csv"
+    )
+    assert spectrum.is_file()
+
+    monkeypatch.chdir(tmp_path)
+    spectral_weight_factors.cache_clear()
+    assert spectral_weight_factors()["k_blue"] > 0
 
 
 def test_icnirp_thermal_weight_is_zero_outside_guideline_band():

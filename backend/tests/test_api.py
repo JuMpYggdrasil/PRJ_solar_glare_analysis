@@ -156,6 +156,9 @@ def test_study_round_trip_runs_analysis_and_exposes_results():
     assert dossier["uncertainty_and_review"]["quantitative_uncertainty_budget"] == (
         "not_provided"
     )
+    assert dossier["uncertainty_and_review"]["independent_model_validation"] == (
+        "not_established"
+    )
     assert dossier["integrity"]["signature"] is None
     assert dossier["job_summary"]["performance_profile"]["schema_version"] == 1
     assert len(dossier["integrity"]["study_configuration_sha256"]) == 64

@@ -220,10 +220,10 @@ table { width: 100%; border-collapse: collapse; text-align: left; font-size: 11p
 th, td { padding: 9px 8px; border-bottom: 1px solid #edf1ed; white-space: nowrap; }
 th { color: #718078; font-weight: 700; }
 .limitations { color: #795722; font-size: 11px; line-height: 1.5; }
-.legacy-figure-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; }
-.legacy-figure-card { min-width: 0; border: 1px solid #e0e8e0; border-radius: 9px; padding: 14px; background: #fff; }
-.legacy-figure-card h3 { margin: 0 0 6px; font-size: 14px; }
-.legacy-figure-card > .muted { margin: 0 0 12px; }
+.figure-gallery-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; }
+.figure-gallery-card { min-width: 0; border: 1px solid #e0e8e0; border-radius: 9px; padding: 14px; background: #fff; }
+.figure-gallery-card h3 { margin: 0 0 6px; font-size: 14px; }
+.figure-gallery-card > .muted { margin: 0 0 12px; }
 .figure-controls { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .figure-controls p { flex-basis: 100%; }
 .figure-svg { display: block; width: min(100%, 480px); height: auto; margin: auto; overflow: hidden; }

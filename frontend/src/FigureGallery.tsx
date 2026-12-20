@@ -33,7 +33,7 @@ function Figure({ number, title, children }: {
   title: string;
   children: React.ReactNode;
 }) {
-  return <article className="legacy-figure-card">
+  return <article className="figure-gallery-card">
     <h3>Figure {number} · {title}</h3>
     {children}
   </article>;
@@ -101,7 +101,7 @@ export default function FigureGallery({ apiBase, studyId, summary }: {
   const glarePairs = pairs.filter((pair) => pair.glare_minutes > 0);
   const subPanels = glarePairs.flatMap((pair) => pair.sub_panel_glare_minutes ?? []);
   const subCount = subPanels.reduce((max, count) => Math.max(max, count), 1);
-  return <div className="legacy-figure-grid">
+  return <div className="figure-gallery-grid">
     <div className="chart-card figure-controls">
       <p className="muted">Figures use the selected job's calculated results. IEC results are screening estimates, not safety certification.</p>
       <label className="chart-filter">Case <select value={activeCase} onChange={(event) => setSelectedCase(event.target.value)}>{cases.map((item) => <option key={item}>{item}</option>)}</select></label>

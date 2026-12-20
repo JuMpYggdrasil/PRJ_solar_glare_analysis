@@ -159,7 +159,7 @@ The **Sun position** tab overlays five-minute above-horizon paths for March 21, 
 
 **Download example** provides an independently designed synthetic full-year 2025 `az098_e903_t15` bundle with complete version-2 per-feature data. In **Figures 01–04**, select a case, array and receptor to view plots drawn from the current job. The gallery intentionally includes only the site map, glare map, glare-producing sub-panels, and IEC risk summary. Figure 03 and Figure 04 show only pairs with positive glare minutes. Older completed jobs may need to be rerun when required summary fields are unavailable; this is separate from config-bundle version compatibility.
 
-The application does not read files from `old_project` at runtime. Project code and data may be copied into this project when permitted by their licenses, including the locally packaged IEC reference spectrum; archived old-project figures are not used. User databases and result artifacts are not removed automatically.
+Runtime code and data are resolved from this project or its declared dependencies. The IEC reference spectrum is packaged locally with the backend. User databases and result artifacts are not removed automatically.
 
 ## 5. Tests and production build
 

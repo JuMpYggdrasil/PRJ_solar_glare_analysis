@@ -71,4 +71,6 @@ test("contour run button follows run analysis and submits generated receptors", 
   assert.match(appSource, /buildContourLayers\(/);
   assert.match(appSource, /id: "reflectivity", label: "Reflectivity"/);
   assert.match(appSource, /<ReflectivityView curves=\{job\.summary\.reflectivity_curves\}/);
+  assert.match(appSource, /id: "figure-gallery", label: "Figures 01–04"/);
+  assert.match(appSource, /results-panel-figure-gallery/);
 });

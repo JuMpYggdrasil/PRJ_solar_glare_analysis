@@ -201,7 +201,7 @@ type ResultsTab =
   | "events"
   | "iec"
   | "reflectivity"
-  | "legacy-figures"
+  | "figure-gallery"
   | "model-notes";
 
 type WorkspaceTab = "map" | "results";
@@ -219,7 +219,7 @@ const RESULTS_TABS: Array<{ id: ResultsTab; label: string }> = [
   { id: "events", label: "Events" },
   { id: "iec", label: "IEC / ICNIRP" },
   { id: "reflectivity", label: "Reflectivity" },
-  { id: "legacy-figures", label: "Figures 01–04" },
+  { id: "figure-gallery", label: "Figures 01–04" },
   { id: "model-notes", label: "Model notes" },
 ];
 
@@ -2763,8 +2763,8 @@ export default function App() {
                   </div>
                 )}
 
-                {resultsTab === "legacy-figures" && (
-                  <div id="results-panel-legacy-figures" role="tabpanel" aria-labelledby="results-tab-legacy-figures">
+                {resultsTab === "figure-gallery" && (
+                  <div id="results-panel-figure-gallery" role="tabpanel" aria-labelledby="results-tab-figure-gallery">
                     <FigureGallery apiBase={API_BASE} studyId={job.study_id} summary={job.summary} />
                   </div>
                 )}
@@ -2775,7 +2775,7 @@ export default function App() {
                       <h3>Figure coverage</h3>
                       <ul className="coverage-list">
                         <li><strong>Included:</strong> site/receptor glare map, per-sub-panel attribution and pair risk summary. The gallery displays Figures 01–04.</li>
-                        <li><strong>Not included:</strong> 3D worst-case ray rendering, spatial IEC risk contours, and the former Figures 04–12c that were intentionally removed. IEC 62471 risk/exposure screening, spectral figures, and a separate ICNIRP steady-state ELV comparison remain available in the IEC / ICNIRP tab; they are not certified safety assessments.</li>
+                        <li><strong>Not included:</strong> 3D worst-case ray rendering or calculated spatial IEC risk surfaces. Categorical contour samples are available separately. IEC 62471 risk/exposure screening, spectral figures, and a separate ICNIRP steady-state ELV comparison remain available in the IEC / ICNIRP tab; they are not certified safety assessments.</li>
                         <li><strong>Sub-panel counts:</strong> each case/receptor minute is assigned once to the brightest intersecting segment. Summing across receptors or cases counts pair-minutes, not unique site-wide minutes.</li>
                       </ul>
                     </div>

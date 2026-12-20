@@ -83,7 +83,7 @@ test("GeoJSON without complete per-PV settings is rejected", () => {
     type: "FeatureCollection",
     features: [{
       type: "Feature",
-      properties: { kind: "panel", name: "legacy-panel" },
+      properties: { kind: "panel", name: "incomplete-panel" },
       geometry: { type: "Point", coordinates: [101, 12] },
     }],
   }), /missing PV settings/);

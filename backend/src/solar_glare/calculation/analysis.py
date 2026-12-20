@@ -772,7 +772,7 @@ def calculate_study(
             "reference_spectrum": "IEC 60904-3:2019 Table 1 Direct",
             "reflectance_model": (
                 "Solar-weighted Fresnel reflectance over 320-2500 nm; "
-                "legacy Cauchy glass dispersion and configured ARC index/design wavelength"
+                "Cauchy glass dispersion and configured ARC index/design wavelength"
             ),
             "clear_sky_dni_model": {
                 "name": "pvlib Ineichen",

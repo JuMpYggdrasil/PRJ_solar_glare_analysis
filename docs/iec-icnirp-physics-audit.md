@@ -2,7 +2,7 @@
 
 ## Conclusion
 
-The current results are **not yet a validated determination of all hazards**. They can be used as preliminary, IEC-derived retinal blue-light and thermal screening, but the shown risk groups, exposure times, and ICNIRP ratio should not be read as a complete or in-scope standards assessment. Legacy agreement proves regression consistency only.
+The current results are **not yet a validated determination of all hazards**. They can be used as preliminary, IEC-derived retinal blue-light and thermal screening, but the shown risk groups, exposure times, and ICNIRP ratio should not be read as a complete or in-scope standards assessment. Agreement with another implementation would provide software-consistency evidence only.
 
 The glare-event geometry, timestamps, totals, and winning-sub-panel attribution are separate from these spectral screening calculations. They were not changed by this audit.
 
@@ -37,19 +37,19 @@ The model uses a reference solar spectrum and a scalar solar-weighted reflectanc
 
 ## Corrected calculation defect
 
-ICNIRP 2013 defines retinal thermal weighting over 380–1400 nm. The previous implementation assigned a nonzero 0.01 weight below 380 nm. This audit changed the ICNIRP weight to zero outside the stated band and added a wavelength-boundary test. The packaged-reference factor is now 0.5863030882172622 instead of the legacy value 0.5865; this small difference is a standards-driven correction, not a parity target. This task also completed IEC blue-light small-source/extended-source duration handling; the source-size model itself remains a separate unresolved limitation.
+ICNIRP 2013 defines retinal thermal weighting over 380–1400 nm. The earlier implementation assigned a nonzero 0.01 weight below 380 nm. This audit changed the ICNIRP weight to zero outside the stated band and added a wavelength-boundary test. The packaged-reference factor is 0.5863030882172622; the correction follows the stated spectral band rather than a consistency target. This task also completed IEC blue-light small-source/extended-source duration handling; the source-size model itself remains a separate unresolved limitation.
 
 ## Verification at the time of this audit
 
 - Full backend test suite: 48 passed (two third-party deprecation warnings).
 - Frontend production build and 3 frontend unit tests: passed.
-- Historical full-year runs of external comparison cases found agreement in event timestamps, receptor identities and per-event winning-sub-panel attribution. Those comparison cases are not bundled with the application.
-- The blue-light duration-branch implementation is intentionally not required to reproduce legacy blue-light risk/tmax values. The full-year comparison verifies glare and sub-panel regression invariants, not physical validity of the IEC-derived hazard outputs.
+- The synthetic software tests verify event/API serialization and the focused glare, sub-panel, and spectral calculation invariants.
+- The blue-light duration branches are checked directly against independently constructed formula cases, not against external study results.
 - Verified that event/API/CSV data preserve null `tmax` and its `unbounded` status; the results chart labels the 10,000 s marker cap as presentation-only.
 
 ## Current verification
 
-The audit counts above are a historical snapshot of that focused change. The current branch has expanded obstacle, contour, profiling, GeoJSON/config, and reflectivity-result coverage. Current verification is 72 backend tests and 22 frontend tests, with a successful frontend production build. These tests remain software regression evidence, not independent scientific or safety validation.
+The audit counts above are a snapshot of that focused change. The current branch has expanded obstacle, contour, profiling, GeoJSON/config, and reflectivity-result coverage. Current verification is 73 backend tests and 22 frontend tests, with a successful frontend production build. These tests remain software regression evidence, not independent scientific or safety validation.
 
 ## Required next work
 
@@ -58,10 +58,10 @@ The audit counts above are a historical snapshot of that focused change. The cur
 3. Replace scalar spectral assumptions with traceable spectral reflectance and wavelength-dependent path transmission, or document and quantify a justified conservative bound.
 4. Apply ICNIRP's source-size and exposure-duration rules independently from IEC before presenting that cross-check as standards-based.
 
-The audit does not recommend changing the legacy-matched glare-event or sub-panel calculations.
+The audit does not recommend changing the tested glare-event or sub-panel calculations without corresponding physical-model review.
 
 ## References
 
 - [IEC 62471:2006, IEC Webstore](https://webstore.iec.ch/en/publication/7076)
 - [ICNIRP 2013, Guidelines on Limits of Exposure to Incoherent Visible and Infrared Radiation](https://www.icnirp.org/cms/upload/publications/ICNIRPVisible_Infrared2013.pdf)
-- Historical clause review used licensed local reference extracts that are outside the application runtime and are not bundled with or read by the project. The current application depends only on its packaged IEC reference spectrum for numeric spectral integration.
+- The application does not read external clause extracts at runtime. It uses its packaged IEC reference spectrum for numeric spectral integration; licensed standard text remains outside the runtime dependency set.

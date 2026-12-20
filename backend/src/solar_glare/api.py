@@ -622,7 +622,7 @@ def download_assessment_evidence(
         },
         "uncertainty_and_review": {
             "quantitative_uncertainty_budget": "not_provided",
-            "independent_model_validation": "not_established_by_legacy_parity",
+            "independent_model_validation": "not_established",
             "independent_review_required": True,
             "review_gates": [
                 "Confirm the current applicable jurisdictional and operational criteria.",

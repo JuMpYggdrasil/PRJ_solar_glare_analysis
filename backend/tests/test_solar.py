@@ -37,7 +37,7 @@ def test_solar_series_uses_site_altitude_and_air_temperature():
         altitude_m=0,
         temperature_c=12,
     )
-    legacy_site = Site(
+    elevated_site = Site(
         latitude_deg=13.0,
         longitude_deg=100.0,
         timezone="Asia/Bangkok",
@@ -46,10 +46,10 @@ def test_solar_series_uses_site_altitude_and_air_temperature():
     )
 
     sea_level_row = compute_solar_series(sea_level, interval).data.iloc[0]
-    legacy_row = compute_solar_series(legacy_site, interval).data.iloc[0]
+    elevated_row = compute_solar_series(elevated_site, interval).data.iloc[0]
 
-    assert sea_level_row["apparent_elevation"] != legacy_row["apparent_elevation"]
-    assert sea_level_row["dni"] != legacy_row["dni"]
+    assert sea_level_row["apparent_elevation"] != elevated_row["apparent_elevation"]
+    assert sea_level_row["dni"] != elevated_row["dni"]
 
 
 def test_solar_series_uses_explicit_linke_turbidity():

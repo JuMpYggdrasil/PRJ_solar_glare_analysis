@@ -49,7 +49,7 @@ Save a `.sgap` to preserve the workspace configuration and any uploaded mesh; it
 
 Blue-light assessment uses the small-source irradiance branch or extended-source radiance branch according to the modeled angular subtense. It applies the duration-dependent averaging rules, preserves a no-finite-limit value as `null` with an explicit status, and caps only the chart marker at 10,000 seconds for display.
 
-The downloadable example is an independently designed synthetic full-year 2025 `az098_e903_t15` case: azimuth 98°, tilt 15°, solar-weighted smooth ARC reflectance, and Beer–Lambert attenuation. It is intended to demonstrate the workflow, not reproduce or validate the old study. The application does not read files from `old_project` at runtime.
+The downloadable example is an independently designed synthetic full-year 2025 `az098_e903_t15` case: azimuth 98°, tilt 15°, solar-weighted smooth ARC reflectance, and Beer–Lambert attenuation. It demonstrates the current workflow with project-local inputs and synthetic study data.
 
 ## Scientific limitations
 
