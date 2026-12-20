@@ -1,0 +1,1 @@
+"""SolarGlareAnalysis backend package."""
