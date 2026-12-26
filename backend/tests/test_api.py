@@ -382,11 +382,21 @@ def test_config_bundle_rejects_unexpected_archive_paths():
     assert "unsafe archive entry" in response.json()["detail"]
 
 
-def test_downloadable_synthetic_example_imports():
+def test_downloadable_example_imports():
+    manifest_path = (
+        Path(__file__).resolve().parents[2]
+        / "examples" / "sample-study" / "map-ta-phut.bundle.json"
+    )
     sample_path = (
         Path(__file__).resolve().parents[2]
         / "frontend" / "public" / "examples" / "synthetic-example.sgap"
     )
+    with zipfile.ZipFile(sample_path) as archive:
+        assert archive.namelist() == ["manifest.json"]
+        archived_manifest = json.loads(archive.read("manifest.json"))
+    expected = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert archived_manifest == expected
+
     with TestClient(app) as client:
         response = client.post(
             "/api/v1/config-bundles/import",
@@ -394,12 +404,7 @@ def test_downloadable_synthetic_example_imports():
         )
     assert response.status_code == 200, response.text
     bundle = response.json()["bundle"]
-    expected = valid_config_bundle()
-    for key, value in expected["settings"].items():
-        assert bundle["settings"][key] == value
-    assert [feature["id"] for feature in bundle["features"]] == [
-        "array-1", "receptor-1",
-    ]
+    assert bundle == expected
     assert response.json()["asset"] is None
 
 

@@ -87,15 +87,15 @@ Open <http://127.0.0.1:5173>. By default, the frontend sends API requests to `ht
 ### Start a study
 
 1. Start both services and open the frontend. Check that the header says **API connected**.
-2. To start from an example, click **Download example**, then **Load config** and choose the downloaded bundle. It is an independently designed synthetic full-year 2025 study without obstacles; adjust it before using it as a representation of a real site.
-3. Alternatively, configure the site coordinates, timezone, dates, and atmospheric settings in **Study settings**. Choose **+ PV location** and click the map; choose **+ Receptor** and click again to place at least one of each. Use **Select / pan** when navigating so that map clicks do not add features.
+2. To start from an example, click **Download example**, then **Load config** and choose the downloaded bundle. It is the full-year 2025 `Map_Ta_Phut_az098_t015` study with one PV location and 63 receptors, without obstacles; verify every coordinate and parameter before using it for a real-site assessment.
+3. Alternatively, configure the project, site coordinates, timezone, and dates in the always-visible part of **Study settings**. Click the collapsed **Advanced settings** heading to show or hide air temperature, Linke turbidity, minimum DNI, atmospheric attenuation, visibility, attenuation wavelength, and the default receptor height AGL. Choose **+ PV location** and click the map; choose **+ Receptor** and click again to place at least one of each. Use **Select / pan** when navigating so that map clicks do not add features.
 4. Click each PV or receptor marker or its name in the list and check its actual position, dimensions, and height. Enter local-reference ground elevations consistently; aerial imagery does not supply these values. The analysis uses a one-minute time step and excludes the interval end.
 5. Add any obstacles using the steps below. Click **Save config** to download the draft before starting an analysis.
 6. Click **Run analysis**, wait for the job to complete, and review the **Results** tabs. Download **CSV**, **Raw events**, and/or **Evidence dossier (JSON)** as needed; save these separately from the configuration. Use **Run contour** instead when a temporary receptor grid is more useful than the manually placed receptors.
 
 ### Run a receptor-grid contour study
 
-**Run contour** creates an orthogonal grid around the combined projected footprint of all PV locations, expands that footprint by **Contour margin**, and uses **Contour receptor spacing** as the grid interval. Points inside or on a PV footprint are removed when **Exclude points inside PV footprints** is enabled. All generated receptors use **Contour receiver height AGL**, local-reference ground elevation 0 m, and the existing 0.01 m receptor aperture defaults.
+The collapsed **Contour settings** panel appears below **Run contour**. Expand it to review or change the grid controls. **Run contour** creates an orthogonal grid around the combined projected footprint of all PV locations, expands that footprint by **Contour margin**, and uses **Contour receptor spacing** as the grid interval. Points inside or on a PV footprint are removed when **Exclude points inside PV footprints** is enabled. All generated receptors use **Contour receiver height AGL**, local-reference ground elevation 0 m, and the existing 0.01 m receptor aperture defaults.
 
 Defaults are 25 m spacing, 50 m margin, 1.7 m receiver height, and 2,500 maximum receptors. The UI displays the generated point count before submission. If the grid would exceed the limit, no project, study, or job is created; increase spacing or reduce margin. Manual receptors remain in the editable draft but are not included in the contour job.
 
@@ -122,7 +122,7 @@ The box and cylinder are generated from parameters in [obstacles.py](../backend/
 ### Check an obstacle with a before/after comparison
 
 1. Start with a study without obstacles, save its `.sgap`, run it, and download the results. Record the settings and the per-case/receptor glare minutes or event counts shown in **Results > Overview**.
-2. If the baseline has no glare events, use a scenario and interval that produce glare before drawing conclusions about obstruction. The downloadable example is synthetic; it does not guarantee glare for every changed configuration or short interval.
+2. If the baseline has no glare events, use a scenario and interval that produce glare before drawing conclusions about obstruction. The downloadable example does not guarantee glare for every changed configuration or short interval.
 3. Without changing the PV, receptor, site, interval, or atmospheric settings, add an obstacle at a plausible position and height on a candidate sun-to-panel or panel-to-receptor path. Save the new config under a different filename so the baseline is retained.
 4. Run again and compare the same case/receptor and interval with the downloaded baseline. With all other calculation inputs unchanged, blocking can remove sampled events, but a particular placement is not guaranteed to change the result.
 5. If results do not change, check the selected shape and its dimensions, location, AGL and ground elevation, time interval, and whether the blocker intersects the relevant ray paths. A single comparison does not establish physical accuracy or safety.
@@ -141,7 +141,7 @@ The Results tabs are **Overview**, **Site map**, **Contour map** for contour job
 
 The browser keeps the active draft and selected job in memory. Refreshing or reopening the page does not restore them, and there is no previous-job browser in the current workspace. The backend retains its records and artifacts, but download the configuration and results before refreshing, loading another config, or starting another analysis. If a job ID was retained separately, the API can retrieve that job and its completed artifacts.
 
-The receptor and PV-location lists group names by the prefix before `_`; for example, `east1_route_1` and `east1_route_2` appear as `east1_*`. Edit one **Height AGL (m)** field to update every member of that group. Names without an underscore are shown as individual groups. **Default receptor height AGL** supplies the initial height for newly placed receptors; every receptor is then stored with its own complete parameters. PV locations receive complete per-feature defaults when added and are edited independently in the PV editor. Map tooltips show each feature's current AGL value. Ground elevation is relative to the calculation's local reference and is editable per PV/receptor; it is not an elevation above sea level. Changes affect new analyses, not previously completed jobs.
+The receptor and PV-location lists group names by the prefix before `_`; for example, `east1_route_1` and `east1_route_2` appear as `east1_*`. Edit one **Height AGL (m)** field to update every member of that group. Names without an underscore are shown as individual groups. The list displays each receptor group's color dot, and receptor circle outlines use that same stable color in **Map**, **Results > Site map**, and **Results > Contour map**; fill color continues to represent glare intensity or IEC risk. This grouping is presentation-only and does not change IDs or `.sgap` data. **Default receptor height AGL** is under **Advanced settings** and supplies the initial height for newly placed receptors; every receptor is then stored with its own complete parameters. PV locations receive complete per-feature defaults when added and are edited independently in the PV editor. Map tooltips show each feature's current AGL value. Ground elevation is relative to the calculation's local reference and is editable per PV/receptor; it is not an elevation above sea level. Changes affect new analyses, not previously completed jobs.
 
 PV locations are drawn with a thick strip through their center along the configured panel length and orientation, with the location marker above it. For a tilted panel, the long axis is perpendicular to the panel-facing azimuth, matching the calculation geometry. At zero tilt the application retains the established north–south fallback axis.
 
@@ -157,7 +157,7 @@ The Results page also provides the IEC-derived retinal blue-light/thermal screen
 
 The **Sun position** tab overlays five-minute above-horizon paths for March 21, June 21, and December 21 of each analysis year on the annual sun-position plot. These curves are display-only and do not affect glare or IEC/ICNIRP results.
 
-**Download example** provides an independently designed synthetic full-year 2025 `az098_e903_t15` bundle with complete version-2 per-feature data. In **Figures 01–04**, select a case, array and receptor to view plots drawn from the current job. The gallery intentionally includes only the site map, glare map, glare-producing sub-panels, and IEC risk summary. Figure 03 and Figure 04 show only pairs with positive glare minutes. Older completed jobs may need to be rerun when required summary fields are unavailable; this is separate from config-bundle version compatibility.
+**Download example** provides the full-year 2025 `Map_Ta_Phut_az098_t015` bundle with complete version-2 data for one PV location and 63 receptors. In **Figures 01–04**, select a case, array and receptor to view plots drawn from the current job. The gallery intentionally includes only the site map, glare map, glare-producing sub-panels, and IEC risk summary. Figure 03 and Figure 04 show only pairs with positive glare minutes. Older completed jobs may need to be rerun when required summary fields are unavailable; this is separate from config-bundle version compatibility.
 
 Runtime code and data are resolved from this project or its declared dependencies. The IEC reference spectrum is packaged locally with the backend. User databases and result artifacts are not removed automatically.
 
@@ -177,7 +177,7 @@ Run the frontend unit tests and build:
 
 ```powershell
 Set-Location frontend
-node --test tests\chart-axes.test.mjs tests\map-features.test.mjs tests\obstacle-editor.test.mjs tests\contour-grid.test.mjs tests\contour-visualization.test.mjs tests\reflectivity-view.test.mjs tests\study-payload.test.mjs
+node --test tests\chart-axes.test.mjs tests\map-features.test.mjs tests\obstacle-editor.test.mjs tests\contour-grid.test.mjs tests\contour-visualization.test.mjs tests\receptor-group-colors.test.mjs tests\reflectivity-view.test.mjs tests\study-payload.test.mjs
 npm run build
 ```
 

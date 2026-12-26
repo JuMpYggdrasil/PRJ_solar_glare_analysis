@@ -20,6 +20,7 @@ On Windows, `start-local.bat` is the convenience launcher. It checks Python/Node
 - `frontend/src/configBundle.ts` and `frontend/src/geojson.ts`: strict workspace bundle and GeoJSON feature handling.
 - `frontend/src/contourGrid.ts`: transient orthogonal receptor-grid generation around PV footprints.
 - `frontend/src/contourVisualization.ts`: categorical RG1/RG2/RG3 cell fills and boundary generation for completed contour jobs.
+- `frontend/src/receptorGroupColors.ts`: deterministic receptor marker-outline colors keyed by the name prefix before `_`; visualization-only and independent of bundle data.
 - `frontend/src/studyPayload.ts`: typed receptor payload serialization shared by standard and contour submissions.
 - `frontend/src/ReflectivityView.tsx`: per-PV solar-weighted reflectivity curves, glare-incidence bands, and 1° risk histograms.
 - `backend/src/solar_glare/calculation/profiling.py`: aggregate wall-clock timing and counters persisted in completed job summaries.

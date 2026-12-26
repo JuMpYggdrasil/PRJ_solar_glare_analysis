@@ -42,7 +42,7 @@ The web workspace saves a `.sgap` file as a ZIP containing `manifest.json` and, 
 
 Backend asset IDs are deliberately excluded because they are local to one backend. Version 1 and older manifests are not migrated and are rejected. Missing per-feature PV or receptor settings, unsupported versions, unsafe paths, external GLTF resources, and invalid ranges are errors rather than compatibility fallbacks.
 
-Import accepts `.sgap` or `.zip`, permits only the manifest and the declared obstacle file, validates the configuration and mesh, and assigns a new backend asset ID when a mesh is present. The bundle upload is limited to 52 MiB compressed; the manifest is limited to 1 MiB and embedded meshes retain the existing 50 MiB/one-million-triangle limits. Bundles contain configuration and an optional uploaded mesh, not job summaries or result artifacts. The downloadable example is an independently designed synthetic full-year `az098_e903_t15` configuration without obstacles.
+Import accepts `.sgap` or `.zip`, permits only the manifest and the declared obstacle file, validates the configuration and mesh, and assigns a new backend asset ID when a mesh is present. The bundle upload is limited to 52 MiB compressed; the manifest is limited to 1 MiB and embedded meshes retain the existing 50 MiB/one-million-triangle limits. Bundles contain configuration and an optional uploaded mesh, not job summaries or result artifacts. The downloadable example is the full-year 2025 `Map_Ta_Phut_az098_t015` configuration with one PV location and 63 receptors, without obstacles.
 
 Existing version 2 box and mesh bundles remain supported. Earlier application releases do not recognize cylinder obstacle data even though the bundle remains version 2.
 

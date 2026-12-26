@@ -28,6 +28,11 @@ import {
 } from "./configBundle";
 import type { StudySettings, WorkspaceConfigBundle } from "./configBundle";
 import {
+  createReceptorGroupColors,
+  receptorGroupColor,
+  receptorGroupName,
+} from "./receptorGroupColors";
+import {
   DEFAULT_PANEL_HEIGHT_AGL_M,
   DEFAULT_PANEL_PLACEMENT,
   DEFAULT_BOX_PLACEMENT,
@@ -391,11 +396,6 @@ function caseLabel(baseName: string, panelCount: number, index: number): string 
   return `${baseName} ${index + 1}`;
 }
 
-function receptorGroupName(name: string): string {
-  const separator = name.indexOf("_");
-  return separator > 0 ? name.slice(0, separator) : name;
-}
-
 function featureGroupName(kind: MapFeatureKind, name: string): string {
   return kind === "receptor" ? receptorGroupName(name) : receptorGroupName(name);
 }
@@ -673,6 +673,10 @@ export default function App() {
     }
     return [...groups.entries()].map(([name, members]) => ({ name, members }));
   }, [features]);
+  const receptorGroupColors = useMemo(
+    () => createReceptorGroupColors(receptors.map((receptor) => receptor.name)),
+    [features],
+  );
   const panelGroups = useMemo(() => {
     const groups = new Map<string, MapFeature[]>();
     for (const panel of panels) {
@@ -1472,10 +1476,15 @@ export default function App() {
                 (feature) => receptorHeightValue(feature, settings.receptorHeight),
               ))];
               const commonHeight = heights.length === 1 ? heights[0] : undefined;
+              const groupColor = receptorGroupColors.get(group.name) ?? "#1d4ed8";
               return (
                 <div className="receptor-group" key={group.name}>
                   <div className="receptor-group-header">
                     <strong>
+                      <span
+                        className="receptor-group-color"
+                        style={{ backgroundColor: groupColor }}
+                      />
                       {group.members.length > 1 ? `${group.name}_*` : group.name}
                     </strong>
                     <span>{group.members.length} receptor{group.members.length === 1 ? "" : "s"}</span>
@@ -1680,27 +1689,27 @@ export default function App() {
               <label>Site latitude<input type="number" step="any" value={settings.latitude} onChange={(event) => updateSetting("latitude", event.target.value)} /></label>
               <label>Site longitude<input type="number" step="any" value={settings.longitude} onChange={(event) => updateSetting("longitude", event.target.value)} /></label>
               <label>Site altitude (m)<input type="number" step="any" value={settings.siteAltitudeM} onChange={(event) => updateSetting("siteAltitudeM", event.target.value)} /></label>
-              <label>Air temperature (°C)<input type="number" step="any" value={settings.siteTemperatureC} onChange={(event) => updateSetting("siteTemperatureC", event.target.value)} /></label>
-              <label>Linke turbidity (optional; blank uses pvlib lookup)<input type="number" min="0.001" step="any" value={settings.linkeTurbidity ?? ""} onChange={(event) => updateSetting("linkeTurbidity", event.target.value)} /></label>
               <label>Timezone (IANA)<input value={settings.timezone} onChange={(event) => updateSetting("timezone", event.target.value)} /></label>
               <label>Start (site time)<input type="datetime-local" value={settings.start} onChange={(event) => updateSetting("start", event.target.value)} /></label>
               <label>End (exclusive)<input type="datetime-local" value={settings.end} onChange={(event) => updateSetting("end", event.target.value)} /></label>
-              <label>Minimum DNI (W/m²)<input type="number" min="0" step="any" value={settings.minimumDni} onChange={(event) => updateSetting("minimumDni", event.target.value)} /></label>
-              <label>Atmospheric attenuation
-                <select value={settings.attenuation} onChange={(event) => updateSetting("attenuation", event.target.value as StudySettings["attenuation"])}>
-                  <option value="none">None</option>
-                  <option value="beer_lambert">Beer–Lambert</option>
-                </select>
-              </label>
-              <label>Visibility (km)<input type="number" min="0.01" step="any" value={settings.visibility} onChange={(event) => updateSetting("visibility", event.target.value)} /></label>
-              <label>Attenuation wavelength (nm)<input type="number" min="0.01" step="any" value={settings.attenuationWavelength} onChange={(event) => updateSetting("attenuationWavelength", event.target.value)} /></label>
-              <label>Default receptor height AGL (m)<input type="number" min="0" step="any" value={settings.receptorHeight} onChange={(event) => updateSetting("receptorHeight", event.target.value)} /></label>
-              <label>Contour receptor spacing (m)<input type="number" min="0.000001" step="any" value={contourSettings.spacingM} onChange={(event) => updateContourSetting("spacingM", event.target.value)} /></label>
-              <label>Contour margin around PVs (m)<input type="number" min="0" step="any" value={contourSettings.marginM} onChange={(event) => updateContourSetting("marginM", event.target.value)} /></label>
-              <label>Contour receiver height AGL (m)<input type="number" min="0" step="any" value={contourSettings.receiverHeightM} onChange={(event) => updateContourSetting("receiverHeightM", event.target.value)} /></label>
-              <label>Maximum contour receptors<input type="number" min="1" step="1" value={contourSettings.maxReceptors} onChange={(event) => updateContourSetting("maxReceptors", event.target.value)} /></label>
-              <label className="checkbox-label"><input type="checkbox" checked={contourSettings.excludeInsidePanels} onChange={(event) => updateContourSetting("excludeInsidePanels", event.target.checked)} />Exclude points inside PV footprints</label>
               </div>
+              <details className="advanced-settings">
+                <summary>Advanced settings</summary>
+                <div className="settings-grid">
+                  <label>Air temperature (°C)<input type="number" step="any" value={settings.siteTemperatureC} onChange={(event) => updateSetting("siteTemperatureC", event.target.value)} /></label>
+                  <label>Linke turbidity (optional; blank uses pvlib lookup)<input type="number" min="0.001" step="any" value={settings.linkeTurbidity ?? ""} onChange={(event) => updateSetting("linkeTurbidity", event.target.value)} /></label>
+                  <label>Minimum DNI (W/m²)<input type="number" min="0" step="any" value={settings.minimumDni} onChange={(event) => updateSetting("minimumDni", event.target.value)} /></label>
+                  <label>Atmospheric attenuation
+                    <select value={settings.attenuation} onChange={(event) => updateSetting("attenuation", event.target.value as StudySettings["attenuation"])}>
+                      <option value="none">None</option>
+                      <option value="beer_lambert">Beer–Lambert</option>
+                    </select>
+                  </label>
+                  <label>Visibility (km)<input type="number" min="0.01" step="any" value={settings.visibility} onChange={(event) => updateSetting("visibility", event.target.value)} /></label>
+                  <label>Attenuation wavelength (nm)<input type="number" min="0.01" step="any" value={settings.attenuationWavelength} onChange={(event) => updateSetting("attenuationWavelength", event.target.value)} /></label>
+                  <label>Default receptor height AGL (m)<input type="number" min="0" step="any" value={settings.receptorHeight} onChange={(event) => updateSetting("receptorHeight", event.target.value)} /></label>
+                </div>
+              </details>
             </fieldset>
             <button className="primary run-button" onClick={() => void runAnalysis()} disabled={busy || editingObstacleId !== null || apiStatus !== "API connected"}>
               {busy ? "Working…" : "Run analysis"}
@@ -1708,6 +1717,18 @@ export default function App() {
             <button className="primary run-button contour-run-button" onClick={() => void runContour()} disabled={busy || editingObstacleId !== null || apiStatus !== "API connected"}>
               {busy ? "Working…" : "Run contour"}
             </button>
+            <details className="contour-settings">
+              <summary>Contour settings</summary>
+              <fieldset className="settings-fieldset" disabled={busy}>
+                <div className="settings-grid">
+                  <label>Contour receptor spacing (m)<input type="number" min="0.000001" step="any" value={contourSettings.spacingM} onChange={(event) => updateContourSetting("spacingM", event.target.value)} /></label>
+                  <label>Contour margin around PVs (m)<input type="number" min="0" step="any" value={contourSettings.marginM} onChange={(event) => updateContourSetting("marginM", event.target.value)} /></label>
+                  <label>Contour receiver height AGL (m)<input type="number" min="0" step="any" value={contourSettings.receiverHeightM} onChange={(event) => updateContourSetting("receiverHeightM", event.target.value)} /></label>
+                  <label>Maximum contour receptors<input type="number" min="1" step="1" value={contourSettings.maxReceptors} onChange={(event) => updateContourSetting("maxReceptors", event.target.value)} /></label>
+                  <label className="checkbox-label"><input type="checkbox" checked={contourSettings.excludeInsidePanels} onChange={(event) => updateContourSetting("excludeInsidePanels", event.target.checked)} />Exclude points inside PV footprints</label>
+                </div>
+              </fieldset>
+            </details>
             <p className="contour-note" role="status">
               {contourPreview.result
                 ? `${contourPreview.result.receptors.length} contour receptors (${contourPreview.result.excludedCount} points excluded). Manual receptors are ignored for this run.`
@@ -1745,7 +1766,7 @@ export default function App() {
           </nav>
           <section className="map-panel" aria-label="Study map" hidden={workspaceTab !== "map"}>
             <div className="map-legend">
-              <span><i className="legend-receptor" /> Receptor</span>
+              <span><i className="legend-receptor" /> Receptor outline by group</span>
               <span><i className="legend-panel" /> PV location</span>
               <span><i className="legend-obstacle" /> Obstacle</span>
             </div>
@@ -1796,7 +1817,7 @@ export default function App() {
               })}
               {features.map((feature, index) => {
                 const color = feature.kind === "receptor"
-                  ? ["#1d4ed8", "#60a5fa"]
+                  ? [receptorGroupColor(feature.name, receptorGroupColors), "#60a5fa"]
                   : feature.kind === "panel"
                     ? ["#a16207", "#facc15"]
                     : ["#7c3aed", "#c4b5fd"];
@@ -2004,8 +2025,8 @@ export default function App() {
                               : feature.kind === "obstacle"
                                 ? ["#7c3aed", "#c4b5fd"]
                                 : minutes > 0
-                                  ? ["#9f1239", `hsl(${350 - 35 * intensity} 78% ${54 - 12 * intensity}%)`]
-                                  : ["#1d4ed8", "#60a5fa"];
+                                  ? [receptorGroupColor(feature.name, receptorGroupColors), `hsl(${350 - 35 * intensity} 78% ${54 - 12 * intensity}%)`]
+                                  : [receptorGroupColor(feature.name, receptorGroupColors), "#60a5fa"];
                             return (
                               <CircleMarker
                                 key={feature.id}
@@ -2180,7 +2201,7 @@ export default function App() {
                                 center={feature.point}
                                 radius={4}
                                 pathOptions={{
-                                  color: CONTOUR_RISK_COLOR[risk],
+                                  color: receptorGroupColor(feature.name, receptorGroupColors),
                                   fillColor: CONTOUR_RISK_COLOR[risk],
                                   fillOpacity: 0.9,
                                   bubblingMouseEvents: false,

@@ -1,0 +1,996 @@
+{
+  "format": "solarglare-study-config",
+  "schemaVersion": 2,
+  "settings": {
+    "projectName": "Map_Ta_Phut_az098_t015",
+    "caseName": "az098_e903_t15",
+    "latitude": "12.678403451559017",
+    "longitude": "101.11677752330773",
+    "siteAltitudeM": "10",
+    "siteTemperatureC": "25",
+    "linkeTurbidity": "3.5",
+    "timezone": "Asia/Bangkok",
+    "start": "2025-01-01T00:00",
+    "end": "2026-01-01T00:00",
+    "minimumDni": "10",
+    "attenuation": "beer_lambert",
+    "visibility": "20",
+    "attenuationWavelength": "550",
+    "receptorHeight": "40"
+  },
+  "features": [
+    {
+      "kind": "panel",
+      "point": [
+        12.656101840129276,
+        101.11372740258612
+      ],
+      "id": "PV-A",
+      "name": "PV-A",
+      "heightAglM": 12.5,
+      "groundElevationM": null,
+      "apertureWidthM": null,
+      "apertureHeightM": null,
+      "panel": {
+        "lengthM": 4890,
+        "widthM": 2,
+        "groundElevationM": 0,
+        "azimuthDeg": 98,
+        "tiltDeg": 15,
+        "glassType": "smooth_arc",
+        "glassIndex": 1.3,
+        "substrateIndex": 1.526,
+        "designWavelengthNm": 600,
+        "subPanelGroups": 19,
+        "slopeErrorRad": 0
+      },
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.626242202206173,
+        101.10334824467434
+      ],
+      "id": "east1_route_1_turningBasin",
+      "name": "east1_route_1_turningBasin",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.624349758679664,
+        101.10324617421095
+      ],
+      "id": "east1_route_2",
+      "name": "east1_route_2",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.62245731515315,
+        101.10314410374752
+      ],
+      "id": "east1_route_3",
+      "name": "east1_route_3",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.615584521674625,
+        101.10324617421095
+      ],
+      "id": "east1_route_4",
+      "name": "east1_route_4",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.6087117281961,
+        101.10334824467434
+      ],
+      "id": "east1_route_5",
+      "name": "east1_route_5",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.60074281023814,
+        101.10896212016151
+      ],
+      "id": "east1_route_6",
+      "name": "east1_route_6",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.592773892280182,
+        101.11457599564868
+      ],
+      "id": "east1_route_7",
+      "name": "east1_route_7",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.589586186385498,
+        101.12304784411114
+      ],
+      "id": "east1_route_8",
+      "name": "east1_route_8",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.586398480490812,
+        101.1315196925736
+      ],
+      "id": "east1_route_9",
+      "name": "east1_route_9",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.586398480490812,
+        101.14550334605984
+      ],
+      "id": "east1_route_10",
+      "name": "east1_route_10",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.586398480490812,
+        101.15948699954609
+      ],
+      "id": "east1_route_11",
+      "name": "east1_route_11",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.586398480490812,
+        101.1734706530323
+      ],
+      "id": "east1_route_12",
+      "name": "east1_route_12",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.586398480490812,
+        101.18745430651855
+      ],
+      "id": "east1_route_13",
+      "name": "east1_route_13",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.586398480490812,
+        101.20143796000477
+      ],
+      "id": "east1_route_14",
+      "name": "east1_route_14",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.586398480490812,
+        101.215421613491
+      ],
+      "id": "east1_route_15_anchor",
+      "name": "east1_route_15_anchor",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.631213230387248,
+        101.10754710917638
+      ],
+      "id": "terminal_1",
+      "name": "terminal_1",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.627887629137106,
+        101.10801488242438
+      ],
+      "id": "terminal_2",
+      "name": "terminal_2",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.631213230387248,
+        101.10662548214896
+      ],
+      "id": "terminal_1_west",
+      "name": "terminal_1_west",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.627887629137106,
+        101.10893649746566
+      ],
+      "id": "terminal_2_east",
+      "name": "terminal_2_east",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.596536214411405,
+        100.97571038773137
+      ],
+      "id": "west1_route_1",
+      "name": "west1_route_1",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.59800093665929,
+        100.99473314021189
+      ],
+      "id": "west1_route_2",
+      "name": "west1_route_2",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.599465658907175,
+        101.01375589269243
+      ],
+      "id": "west1_route_3",
+      "name": "west1_route_3",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.60093038115506,
+        101.03277864517295
+      ],
+      "id": "west1_route_4",
+      "name": "west1_route_4",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.602395103402946,
+        101.05180139765349
+      ],
+      "id": "west1_route_5",
+      "name": "west1_route_5",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.603859825650831,
+        101.07082415013402
+      ],
+      "id": "west1_route_6",
+      "name": "west1_route_6",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.605324547898716,
+        101.08984690261455
+      ],
+      "id": "west1_route_7",
+      "name": "west1_route_7",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.606789270146601,
+        101.10886965509508
+      ],
+      "id": "west1_route_8",
+      "name": "west1_route_8",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.610127385807706,
+        101.13208090353461
+      ],
+      "id": "west1_route_9",
+      "name": "west1_route_9",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.619426192845273,
+        101.14625198152929
+      ],
+      "id": "west1_route_10",
+      "name": "west1_route_10",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.632539320817925,
+        101.15529215197417
+      ],
+      "id": "west1_route_11",
+      "name": "west1_route_11",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.57030560186526,
+        100.98670518962378
+      ],
+      "id": "west2_route_1",
+      "name": "west2_route_1",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.573087733440442,
+        101.00511130242145
+      ],
+      "id": "west2_route_2",
+      "name": "west2_route_2",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.575869865015626,
+        101.02351741521913
+      ],
+      "id": "west2_route_3",
+      "name": "west2_route_3",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.578651996590809,
+        101.04192352801681
+      ],
+      "id": "west2_route_4",
+      "name": "west2_route_4",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.582288477874068,
+        101.05878222425184
+      ],
+      "id": "west2_route_5",
+      "name": "west2_route_5",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.585924959157326,
+        101.07564092048689
+      ],
+      "id": "west2_route_6",
+      "name": "west2_route_6",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.589561440440585,
+        101.09249961672194
+      ],
+      "id": "west2_route_7",
+      "name": "west2_route_7",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.593197921723844,
+        101.10935831295697
+      ],
+      "id": "west2_route_8",
+      "name": "west2_route_8",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.600510107055717,
+        101.1232850620207
+      ],
+      "id": "west2_route_9",
+      "name": "west2_route_9",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.607822292387592,
+        101.13721181108441
+      ],
+      "id": "west2_route_10",
+      "name": "west2_route_10",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.615134477719465,
+        101.15113856014814
+      ],
+      "id": "west2_route_11",
+      "name": "west2_route_11",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.544549304118844,
+        100.98768250534755
+      ],
+      "id": "west3_route_1",
+      "name": "west3_route_1",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.550224886563585,
+        101.00476109762045
+      ],
+      "id": "west3_route_2",
+      "name": "west3_route_2",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.555900469008325,
+        101.02183968989333
+      ],
+      "id": "west3_route_3",
+      "name": "west3_route_3",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.561576051453066,
+        101.03891828216622
+      ],
+      "id": "west3_route_4",
+      "name": "west3_route_4",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.567251633897808,
+        101.0559968744391
+      ],
+      "id": "west3_route_5",
+      "name": "west3_route_5",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.57292721634255,
+        101.073075466712
+      ],
+      "id": "west3_route_6",
+      "name": "west3_route_6",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.578602798787289,
+        101.0901540589849
+      ],
+      "id": "west3_route_7",
+      "name": "west3_route_7",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.58427838123203,
+        101.10723265125777
+      ],
+      "id": "west3_route_8",
+      "name": "west3_route_8",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.589953963676772,
+        101.12431124353067
+      ],
+      "id": "west3_route_9",
+      "name": "west3_route_9",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.595629546121511,
+        101.14138983580355
+      ],
+      "id": "west3_route_10",
+      "name": "west3_route_10",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.601305128566253,
+        101.15846842807645
+      ],
+      "id": "west3_route_11",
+      "name": "west3_route_11",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.510680622126982,
+        100.99330207075924
+      ],
+      "id": "west4_route_1",
+      "name": "west4_route_1",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.51974307277091,
+        101.00981870649096
+      ],
+      "id": "west4_route_2",
+      "name": "west4_route_2",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.528805523414835,
+        101.02633534222268
+      ],
+      "id": "west4_route_3",
+      "name": "west4_route_3",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.537867974058763,
+        101.0428519779544
+      ],
+      "id": "west4_route_4",
+      "name": "west4_route_4",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.54693042470269,
+        101.05936861368612
+      ],
+      "id": "west4_route_5",
+      "name": "west4_route_5",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.555992875346618,
+        101.07588524941784
+      ],
+      "id": "west4_route_6",
+      "name": "west4_route_6",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.565055325990544,
+        101.09240188514957
+      ],
+      "id": "west4_route_7",
+      "name": "west4_route_7",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.574117776634472,
+        101.10891852088129
+      ],
+      "id": "west4_route_8",
+      "name": "west4_route_8",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.5831802272784,
+        101.12543515661301
+      ],
+      "id": "west4_route_9",
+      "name": "west4_route_9",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.592242677922325,
+        101.14195179234473
+      ],
+      "id": "west4_route_10",
+      "name": "west4_route_10",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.601305128566253,
+        101.15846842807645
+      ],
+      "id": "west4_route_11",
+      "name": "west4_route_11",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01,
+      "panel": null,
+      "obstacle": null
+    }
+  ],
+  "mesh": null
+}

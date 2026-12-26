@@ -50,7 +50,8 @@ button { font: inherit; }
 .feature-item button:disabled { opacity: .5; cursor: not-allowed; }
 .counts .receptor-group { display: block; grid-column: 1 / -1; min-width: 0; padding: 10px; border: 1px solid #dce8e0; border-radius: 8px; background: #f8fbf9; }
 .receptor-group-header { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; color: #42584b; }
-.counts .receptor-group-header strong { margin-left: 0; color: #294b38; }
+.counts .receptor-group-header strong { display: flex; align-items: center; gap: 7px; margin-left: 0; color: #294b38; }
+.receptor-group-color { width: 10px; height: 10px; flex: 0 0 auto; border: 1px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px currentColor; }
 .receptor-group label { display: grid; grid-template-columns: minmax(0, 1fr) 110px; align-items: center; gap: 8px; }
 .receptor-group input { width: 100%; }
 .counts .receptor-members { display: grid; gap: 5px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #e2ebe5; }
@@ -68,6 +69,12 @@ button { font: inherit; }
 .footnote { color: #8a5a18; font-size: 11px; line-height: 1.5; }
 .settings-fieldset { border: 0; margin: 0; min-width: 0; padding: 0; }
 .settings-grid { display: grid; gap: 10px; }
+.advanced-settings { margin-top: 14px; padding-top: 12px; border-top: 1px solid #dbe6dd; }
+.advanced-settings summary { color: #294b38; cursor: pointer; font-size: 12px; font-weight: 700; list-style-position: inside; }
+.advanced-settings .settings-grid { margin-top: 10px; }
+.contour-settings { margin-top: 14px; padding-top: 12px; border-top: 1px solid #dbe6dd; }
+.contour-settings summary { color: #294b38; cursor: pointer; font-size: 12px; font-weight: 700; list-style-position: inside; }
+.contour-settings .settings-fieldset { margin-top: 10px; }
 .settings-grid label { display: grid; gap: 5px; color: #53665a; font-size: 11px; }
 .settings-grid .checkbox-label { display: flex; align-items: center; gap: 7px; }
 .settings-grid .checkbox-label input { width: auto; }
@@ -84,7 +91,7 @@ button { font: inherit; }
 .map-legend { z-index: 500; position: absolute; right: 18px; top: 18px; display: flex; gap: 15px; padding: 10px 12px; background: #fff; border-radius: 8px; box-shadow: 0 2px 12px #17231d20; font-size: 11px; }
 .map-legend span { display: flex; align-items: center; gap: 6px; }
 .map-legend i { width: 10px; height: 10px; border-radius: 50%; }
-.legend-receptor { background: #60a5fa; border: 1px solid #1d4ed8; }
+.legend-receptor { background: #dbeafe; border: 2px solid #047857; }
 .legend-panel { background: #facc15; border: 1px solid #a16207; }
 .legend-obstacle { background: #c4b5fd; border: 1px solid #7c3aed; }
 .results-panel { padding: 24px; background: #f3f6f3; }
