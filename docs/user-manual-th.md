@@ -78,7 +78,7 @@ GLB/GLTF ต้องเป็นไฟล์ที่รองรับ โด�
 
 - **Contour receptor spacing**: ระยะระหว่าง receptor ค่าเริ่มต้น 25 m
 - **Contour margin around PVs**: ระยะขยายรอบ footprint ค่าเริ่มต้น 50 m
-- **Contour receiver height AGL**: ความสูง receptor ค่าเริ่มต้น 1.7 m
+- **Contour receiver height AGL**: ความสูง receptor ค่าเริ่มต้น 0 m
 - **Maximum contour receptors**: จำนวนจุดสูงสุด ค่าเริ่มต้น 2,500
 - **Exclude points inside PV footprints**: ตัดจุดที่อยู่ในหรือบน footprint PV
 

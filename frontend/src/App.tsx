@@ -554,7 +554,7 @@ function contourSettingDefaults(): ContourSettings {
   return {
     spacingM: "25",
     marginM: "50",
-    receiverHeightM: "1.7",
+    receiverHeightM: "0",
     maxReceptors: "2500",
     excludeInsidePanels: true,
   };
