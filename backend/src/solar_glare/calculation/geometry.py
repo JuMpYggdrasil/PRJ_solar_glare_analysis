@@ -205,6 +205,29 @@ def spherical_direction_candidate_indices(
     return candidates
 
 
+def partitioned_spherical_direction_candidate_indices(
+    direction_index: cKDTree | None,
+    geometries: list[PanelHitGeometry],
+    angular_radius_rad: float,
+    incidence_cosine: NDArray[np.float64],
+) -> NDArray[np.int64]:
+    if direction_index is None or not geometries:
+        return np.empty(0, dtype=np.int64)
+    candidate_sets = [
+        spherical_direction_candidate_indices(
+            direction_index,
+            geometry.center_sun_direction,
+            geometry.angular_span + angular_radius_rad,
+            incidence_cosine,
+        )
+        for geometry in geometries
+    ]
+    nonempty = [candidate for candidate in candidate_sets if candidate.size]
+    if not nonempty:
+        return np.empty(0, dtype=np.int64)
+    return np.unique(np.concatenate(nonempty))
+
+
 def _reflect_direction(direction: NDArray[np.float64], normal: Vector3) -> NDArray[np.float64]:
     return 2.0 * (direction @ normal)[..., None] * normal - direction
 
@@ -301,3 +324,66 @@ def ray_mesh_occluded(
         & (ray_distance < maximum_distance_m - 1e-5)
     )
     return bool(np.any(intersects))
+
+
+def ray_mesh_occluded_batch(
+    origins: NDArray[np.float64],
+    directions: NDArray[np.float64],
+    triangles: NDArray[np.float64],
+    maximum_distance_m: float | NDArray[np.float64] = math.inf,
+) -> NDArray[np.bool_]:
+    """Return mesh occlusion for aligned rays, processing a bounded ray batch."""
+    origins = np.asarray(origins, dtype=np.float64)
+    directions = np.asarray(directions, dtype=np.float64)
+    if origins.ndim != 2 or origins.shape[1] != 3:
+        raise ValueError("Ray origins must have shape (n, 3)")
+    if directions.shape != origins.shape:
+        raise ValueError("Ray directions must align with ray origins")
+    ray_lengths = np.linalg.norm(directions, axis=1)
+    if not np.isfinite(ray_lengths).all() or np.any(ray_lengths <= 0):
+        raise ValueError("Ray directions must be finite nonzero vectors")
+    if len(triangles) == 0:
+        return np.zeros(len(origins), dtype=bool)
+
+    rays = directions / ray_lengths[:, None]
+    edge_one = triangles[:, 1] - triangles[:, 0]
+    edge_two = triangles[:, 2] - triangles[:, 0]
+    maximum_distances = np.broadcast_to(
+        np.asarray(maximum_distance_m, dtype=np.float64),
+        (len(origins),),
+    )
+    result = np.zeros(len(origins), dtype=bool)
+    ray_block_size = 256
+    for start in range(0, len(rays), ray_block_size):
+        stop = min(start + ray_block_size, len(rays))
+        block_rays = rays[start:stop]
+        p_vector = np.cross(
+            block_rays[:, None, :],
+            edge_two[None, :, :],
+        )
+        determinant = np.einsum("ti,rti->rt", edge_one, p_vector)
+        non_parallel = np.abs(determinant) > 1e-10
+        inverse = np.zeros_like(determinant)
+        inverse[non_parallel] = 1.0 / determinant[non_parallel]
+        offset = origins[start:stop, None, :] - triangles[None, :, 0]
+        u = np.einsum("rti,rti->rt", offset, p_vector) * inverse
+        q_vector = np.cross(offset, edge_one[None, :, :])
+        v = np.einsum("rti,ri->rt", q_vector, block_rays) * inverse
+        ray_distance = np.einsum(
+            "ti,rti->rt",
+            edge_two,
+            q_vector,
+        ) * inverse
+        intersects = (
+            non_parallel
+            & (u >= 0)
+            & (v >= 0)
+            & (u + v <= 1)
+            & (ray_distance > 1e-5)
+            & (
+                ray_distance
+                < maximum_distances[start:stop, None] - 1e-5
+            )
+        )
+        result[start:stop] = np.any(intersects, axis=1)
+    return result

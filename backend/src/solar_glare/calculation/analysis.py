@@ -13,9 +13,9 @@ from solar_glare.calculation.geometry import (
     enu_from_latlon,
     finite_panel_hit_mask_prepared,
     panel_axes_enu,
+    partitioned_spherical_direction_candidate_indices,
     prepare_panel_hit_geometry,
-    ray_mesh_occluded,
-    spherical_direction_candidate_indices,
+    ray_mesh_occluded_batch,
 )
 from solar_glare.calculation.iec62471 import (
     RISK_GROUPS,
@@ -326,6 +326,30 @@ def calculate_study(
                             array.width_m,
                             array.length_m,
                         )
+                        candidate_partition_count = min(8, sub_panel_count)
+                        candidate_partition_length = (
+                            array.length_m / candidate_partition_count
+                        )
+                        candidate_geometries = [
+                            prepare_panel_hit_geometry(
+                                receptor_position,
+                                panel_center
+                                + length_axis
+                                * (
+                                    partition_index
+                                    - (candidate_partition_count - 1) / 2.0
+                                )
+                                * candidate_partition_length,
+                                normal,
+                                width_axis,
+                                length_axis,
+                                array.width_m,
+                                candidate_partition_length,
+                            )
+                            for partition_index in range(
+                                candidate_partition_count
+                            )
+                        ]
                         sub_panel_geometries = []
                         for sub_panel_index in range(sub_panel_count):
                             offset = (
@@ -348,10 +372,10 @@ def calculate_study(
                             )
                         with profiler.stage("candidate_index_query"):
                             parent_candidate_indices = (
-                                spherical_direction_candidate_indices(
+                                partitioned_spherical_direction_candidate_indices(
                                     solar_direction_index,
-                                    parent_geometry.center_sun_direction,
-                                    parent_geometry.angular_span + beam_radius,
+                                    candidate_geometries,
+                                    beam_radius,
                                     case_incidence_cosine,
                                 )
                             )
@@ -360,7 +384,11 @@ def calculate_study(
                             len(parent_candidate_indices),
                         )
 
-                    for start in range(0, len(active_solar), CHUNK_SIZE):
+                    candidate_chunks = np.unique(
+                        parent_candidate_indices // CHUNK_SIZE
+                    )
+                    for candidate_chunk in candidate_chunks:
+                        start = int(candidate_chunk * CHUNK_SIZE)
                         chunk_geometry_started_at = perf_counter()
                         profiler.increment("chunks")
                         stop = min(start + CHUNK_SIZE, len(active_solar))
@@ -443,29 +471,44 @@ def calculate_study(
                                 occlusion_started_at = perf_counter()
                                 candidates_before_occlusion = len(hit_indices)
                                 if obstacle_meshes:
-                                    for local_index, index in enumerate(hit_indices):
-                                        source_point = hit_points[local_index]
-                                        outgoing = receptor_position - source_point
-                                        outgoing_distance = float(np.linalg.norm(outgoing))
-                                        for mesh_triangles in obstacle_meshes:
-                                            profiler.increment("occlusion_ray_tests")
-                                            incoming_blocked = ray_mesh_occluded(
-                                                source_point,
-                                                sun_vectors[index],
-                                                mesh_triangles,
+                                    outgoing = receptor_position - hit_points
+                                    outgoing_distances = np.linalg.norm(
+                                        outgoing,
+                                        axis=1,
+                                    )
+                                    for mesh_triangles in obstacle_meshes:
+                                        visible_indices = np.flatnonzero(visible)
+                                        if not visible_indices.size:
+                                            break
+                                        profiler.increment(
+                                            "occlusion_ray_tests",
+                                            len(visible_indices),
+                                        )
+                                        incoming_blocked = ray_mesh_occluded_batch(
+                                            hit_points[visible_indices],
+                                            sun_vectors[hit_indices[visible_indices]],
+                                            mesh_triangles,
+                                        )
+                                        remaining = visible_indices[~incoming_blocked]
+                                        if remaining.size:
+                                            profiler.increment(
+                                                "occlusion_ray_tests",
+                                                len(remaining),
                                             )
-                                            outgoing_blocked = False
-                                            if not incoming_blocked:
-                                                profiler.increment("occlusion_ray_tests")
-                                                outgoing_blocked = ray_mesh_occluded(
-                                                    source_point,
-                                                    outgoing,
+                                            outgoing_blocked = (
+                                                ray_mesh_occluded_batch(
+                                                    hit_points[remaining],
+                                                    outgoing[remaining],
                                                     mesh_triangles,
-                                                    outgoing_distance,
+                                                    outgoing_distances[remaining],
                                                 )
-                                            if incoming_blocked or outgoing_blocked:
-                                                visible[local_index] = False
-                                                break
+                                            )
+                                            visible[
+                                                remaining[outgoing_blocked]
+                                            ] = False
+                                        visible[
+                                            visible_indices[incoming_blocked]
+                                        ] = False
                                 profiler.record_duration("occlusion", occlusion_started_at)
                                 visible_indices = np.flatnonzero(visible)
                                 profiler.increment(
@@ -534,16 +577,12 @@ def calculate_study(
                                         "event_assembly", event_started_at
                                     )
 
+                            event_lines = []
                             for index in sorted(best_events):
                                 event = best_events[index][0]
-                                event_write_started_at = perf_counter()
-                                output.write(
-                                    json.dumps(event, separators=(",", ":")) + "\n"
+                                event_lines.append(
+                                    json.dumps(event, separators=(",", ":"))
                                 )
-                                profiler.record_duration(
-                                    "event_artifact_write", event_write_started_at
-                                )
-                                profiler.increment("events_written")
                                 aggregation_started_at = perf_counter()
                                 pair_events += 1
                                 sub_panel_glare_minutes[event["sub_panel_index"]] += 1
@@ -641,6 +680,17 @@ def calculate_study(
                                 profiler.record_duration(
                                     "event_aggregation", aggregation_started_at
                                 )
+                            if event_lines:
+                                event_write_started_at = perf_counter()
+                                output.write("\n".join(event_lines) + "\n")
+                                profiler.record_duration(
+                                    "event_artifact_write",
+                                    event_write_started_at,
+                                )
+                                profiler.increment(
+                                    "events_written",
+                                    len(event_lines),
+                                )
 
                         chunk_fraction = min(stop / len(active_solar), 1.0)
                         completed = pair_progress + chunk_fraction
@@ -690,8 +740,7 @@ def calculate_study(
                             ),
                         }
                     )
-                    if len(active_solar) == 0:
-                        progress(0.05 + 0.9 * (pair_progress + 1) / max(total_pairs, 1))
+                    progress(0.05 + 0.9 * (pair_progress + 1) / max(total_pairs, 1))
                     profiler.record_duration("pair_processing", pair_started_at)
                     profiler.record_pair(
                         case=case.name,

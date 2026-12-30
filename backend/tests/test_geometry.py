@@ -7,7 +7,9 @@ from solar_glare.calculation.geometry import (
     finite_panel_hit_mask,
     finite_panel_hit_mask_prepared,
     panel_axes_enu,
+    partitioned_spherical_direction_candidate_indices,
     prepare_panel_hit_geometry,
+    ray_mesh_occluded_batch,
     ray_mesh_occluded,
     spherical_direction_candidate_indices,
 )
@@ -155,6 +157,69 @@ def test_spatial_candidate_index_preserves_exact_panel_hit_indices():
     )
 
 
+def test_partitioned_candidate_index_preserves_all_exact_hits():
+    rng = np.random.default_rng(31)
+    sun_directions = sun_direction_enu(
+        rng.uniform(0.0, 360.0, 4000),
+        rng.uniform(-10.0, 85.0, 4000),
+    )
+    normal, width_axis, length_axis = panel_axes_enu(98.0, 15.0)
+    reflected_directions = reflected_direction_enu(sun_directions, normal)
+    receptor = np.array([1200.0, -2400.0, 40.0])
+    width = 2.0
+    length = 4890.0
+    partitions = 8
+    partition_length = length / partitions
+    geometries = [
+        prepare_panel_hit_geometry(
+            receptor,
+            length_axis
+            * (index - (partitions - 1) / 2.0)
+            * partition_length,
+            normal,
+            width_axis,
+            length_axis,
+            width,
+            partition_length,
+        )
+        for index in range(partitions)
+    ]
+    parent = prepare_panel_hit_geometry(
+        receptor,
+        np.zeros(3),
+        normal,
+        width_axis,
+        length_axis,
+        width,
+        length,
+    )
+    beam_radius = 0.00465
+    incidence_cosine = sun_directions @ normal
+    full_hits, _ = finite_panel_hit_mask_prepared(
+        parent,
+        reflected_directions,
+        beam_radius,
+    )
+    full_hits &= incidence_cosine > 0
+
+    candidates = partitioned_spherical_direction_candidate_indices(
+        cKDTree(sun_directions),
+        geometries,
+        beam_radius,
+        incidence_cosine,
+    )
+    exact_hits, _ = finite_panel_hit_mask_prepared(
+        parent,
+        reflected_directions[candidates],
+        beam_radius,
+    )
+
+    np.testing.assert_array_equal(
+        candidates[exact_hits],
+        np.flatnonzero(full_hits),
+    )
+
+
 def test_solar_angular_radius_accounts_for_grazing_panel_intersections():
     normal, width_axis, length_axis = panel_axes_enu(0.0, 45.0)
     reflected = np.array([0.95, 0.22, 0.22], dtype=np.float64)
@@ -248,6 +313,39 @@ def test_mesh_occlusion_checks_ray_segment_limits():
     assert not ray_mesh_occluded(
         np.zeros(3), np.array([0.0, 0.0, 1.0]), triangles, 0.5
     )
+
+
+def test_batched_mesh_occlusion_matches_scalar_rays():
+    rng = np.random.default_rng(23)
+    triangles = rng.uniform(-10.0, 10.0, size=(24, 3, 3))
+    origins = rng.uniform(-15.0, 15.0, size=(311, 3))
+    directions = rng.normal(size=(311, 3))
+    maximum_distances = rng.uniform(1.0, 40.0, size=311)
+
+    expected = np.asarray(
+        [
+            ray_mesh_occluded(
+                origin,
+                direction,
+                triangles,
+                maximum_distance,
+            )
+            for origin, direction, maximum_distance in zip(
+                origins,
+                directions,
+                maximum_distances,
+            )
+        ]
+    )
+
+    actual = ray_mesh_occluded_batch(
+        origins,
+        directions,
+        triangles,
+        maximum_distances,
+    )
+
+    np.testing.assert_array_equal(actual, expected)
 
 
 def test_solar_vectors_accept_per_minute_angle_arrays():

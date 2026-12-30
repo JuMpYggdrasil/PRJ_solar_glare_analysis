@@ -222,11 +222,13 @@ def test_indexed_receptor_grid_matches_full_candidate_scan(
         {},
         lambda value: None,
     )
-    original_selector = analysis_module.spherical_direction_candidate_indices
+    original_selector = (
+        analysis_module.partitioned_spherical_direction_candidate_indices
+    )
     monkeypatch.setattr(
         analysis_module,
-        "spherical_direction_candidate_indices",
-        lambda index, center, radius, incidence_cosine: np.flatnonzero(
+        "partitioned_spherical_direction_candidate_indices",
+        lambda index, geometries, radius, incidence_cosine: np.flatnonzero(
             incidence_cosine > 0
         ),
     )
@@ -238,7 +240,7 @@ def test_indexed_receptor_grid_matches_full_candidate_scan(
     )
     monkeypatch.setattr(
         analysis_module,
-        "spherical_direction_candidate_indices",
+        "partitioned_spherical_direction_candidate_indices",
         original_selector,
     )
 
