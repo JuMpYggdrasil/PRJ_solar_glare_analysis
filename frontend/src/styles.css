@@ -24,6 +24,8 @@ button { font: inherit; }
 .muted { color: #64746a; font-size: 13px; line-height: 1.55; }
 .tool-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .tool-row button, .primary { border: 1px solid #cbd8cd; border-radius: 7px; color: #23402e; background: #fff; padding: 9px 10px; cursor: pointer; font-size: 12px; }
+.secondary { width: fit-content; border: 1px solid #b9c8be; border-radius: 7px; padding: 8px 10px; color: #344c3b; background: #fff; cursor: pointer; font-size: 12px; }
+.secondary:disabled { opacity: .55; cursor: not-allowed; }
 .tool-row button.active { color: #fff; background: #24633d; border-color: #24633d; }
 .tool-row button:first-child::before { content: "↖"; margin-right: 5px; font-size: 13px; }
 .tool-row button:disabled, .file-row button:disabled { opacity: .5; cursor: not-allowed; }
@@ -93,6 +95,7 @@ button { font: inherit; }
 .map-legend i { width: 10px; height: 10px; border-radius: 50%; }
 .legend-receptor { background: #dbeafe; border: 2px solid #047857; }
 .legend-panel { background: #facc15; border: 1px solid #a16207; }
+.sub-panel-label { min-width: 0 !important; padding: 1px 4px !important; border: 1px solid #a16207 !important; color: #563707 !important; background: rgba(255, 255, 255, .9) !important; box-shadow: none !important; font-size: 9px !important; font-weight: 700; white-space: nowrap; }
 .legend-obstacle { background: #c4b5fd; border: 1px solid #7c3aed; }
 .results-panel { padding: 24px; background: #f3f6f3; }
 .results-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

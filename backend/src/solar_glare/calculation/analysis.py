@@ -7,6 +7,7 @@ from time import perf_counter
 from typing import Callable
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from solar_glare.calculation.geometry import (
     enu_from_latlon,
@@ -14,6 +15,7 @@ from solar_glare.calculation.geometry import (
     panel_axes_enu,
     prepare_panel_hit_geometry,
     ray_mesh_occluded,
+    spherical_direction_candidate_indices,
 )
 from solar_glare.calculation.iec62471 import (
     RISK_GROUPS,
@@ -255,6 +257,12 @@ def calculate_study(
     profiler.increment(
         "skipped_inactive_solar_samples", len(solar) - len(active_solar)
     )
+    with profiler.stage("solar_direction_index"):
+        solar_direction_index = (
+            cKDTree(active_sun_vectors)
+            if len(active_sun_vectors)
+            else None
+        )
     active_timestamps = tuple(
         timestamp.to_pydatetime().isoformat() for timestamp in active_solar.index
     )
@@ -338,6 +346,19 @@ def calculate_study(
                                     ),
                                 )
                             )
+                        with profiler.stage("candidate_index_query"):
+                            parent_candidate_indices = (
+                                spherical_direction_candidate_indices(
+                                    solar_direction_index,
+                                    parent_geometry.center_sun_direction,
+                                    parent_geometry.angular_span + beam_radius,
+                                    case_incidence_cosine,
+                                )
+                            )
+                        profiler.increment(
+                            "indexed_parent_candidate_samples",
+                            len(parent_candidate_indices),
+                        )
 
                     for start in range(0, len(active_solar), CHUNK_SIZE):
                         chunk_geometry_started_at = perf_counter()
@@ -353,12 +374,27 @@ def calculate_study(
                         incidence_cosine = case_incidence_cosine[start:stop]
                         incidence_deg_values = case_incidence_deg[start:stop]
                         iec_reflectivity_values = case_iec_reflectivity[start:stop]
-                        parent_hits, parent_hit_points = finite_panel_hit_mask_prepared(
-                            parent_geometry,
-                            reflected,
-                            beam_radius,
+                        candidate_start = int(
+                            np.searchsorted(parent_candidate_indices, start, side="left")
                         )
-                        parent_hits &= incidence_cosine > 0
+                        candidate_stop = int(
+                            np.searchsorted(parent_candidate_indices, stop, side="left")
+                        )
+                        candidate_indices = (
+                            parent_candidate_indices[candidate_start:candidate_stop] - start
+                        )
+                        parent_hits = np.zeros(stop - start, dtype=bool)
+                        parent_hit_points = np.empty((stop - start, 3), dtype=np.float64)
+                        if candidate_indices.size:
+                            candidate_hits, candidate_hit_points = (
+                                finite_panel_hit_mask_prepared(
+                                    parent_geometry,
+                                    reflected[candidate_indices],
+                                    beam_radius,
+                                )
+                            )
+                            parent_hits[candidate_indices] = candidate_hits
+                            parent_hit_points[candidate_indices] = candidate_hit_points
 
                         parent_indices = np.flatnonzero(parent_hits)
                         profiler.record_duration(

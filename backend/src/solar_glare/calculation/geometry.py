@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
+from scipy.spatial import cKDTree
 
 from solar_glare.calculation.vectors import panel_normal_enu
 
@@ -179,6 +180,29 @@ def finite_panel_hit_mask_prepared(
             maximum_angular_radius_rad,
         )
     return hits, hit_points
+
+
+def spherical_direction_candidate_indices(
+    direction_index: cKDTree | None,
+    center_direction: Vector3,
+    angular_radius_rad: float,
+    incidence_cosine: NDArray[np.float64],
+) -> NDArray[np.int64]:
+    if direction_index is None:
+        return np.empty(0, dtype=np.int64)
+    chord_radius = 2.0 * math.sin(
+        min(max(angular_radius_rad, 0.0), math.pi) / 2.0
+    )
+    candidates = np.asarray(
+        direction_index.query_ball_point(
+            center_direction,
+            chord_radius + 1e-12,
+        ),
+        dtype=np.int64,
+    )
+    if candidates.size:
+        candidates = np.sort(candidates[incidence_cosine[candidates] > 0])
+    return candidates
 
 
 def _reflect_direction(direction: NDArray[np.float64], normal: Vector3) -> NDArray[np.float64]:

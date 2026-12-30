@@ -49,7 +49,7 @@ Save a `.sgap` to preserve the workspace configuration and any uploaded mesh; it
 
 Blue-light assessment uses the small-source irradiance branch or extended-source radiance branch according to the modeled angular subtense. It applies the duration-dependent averaging rules, preserves a no-finite-limit value as `null` with an explicit status, and caps only the chart marker at 10,000 seconds for display.
 
-The downloadable example is the full-year 2025 `Map_Ta_Phut_az098_t015` configuration with one PV location, 63 receptors, azimuth 98°, tilt 15°, solar-weighted smooth ARC reflectance, and Beer–Lambert attenuation. Its coordinates and parameters demonstrate the Map Ta Phut workflow but still require verification before use for a real-site assessment.
+The downloadable example is the full-year 2025 `Map_Ta_Phut_az098_t015` configuration with one PV location, 64 receptors, one opaque box obstacle, azimuth 98°, tilt 15°, solar-weighted smooth ARC reflectance, and Beer–Lambert attenuation. Its coordinates and parameters demonstrate the Map Ta Phut workflow but still require verification before use for a real-site assessment.
 
 ## Scientific limitations
 

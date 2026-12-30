@@ -1,6 +1,7 @@
 import math
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from solar_glare.calculation.geometry import (
     finite_panel_hit_mask,
@@ -8,8 +9,13 @@ from solar_glare.calculation.geometry import (
     panel_axes_enu,
     prepare_panel_hit_geometry,
     ray_mesh_occluded,
+    spherical_direction_candidate_indices,
 )
-from solar_glare.calculation.vectors import panel_normal_enu, sun_direction_enu
+from solar_glare.calculation.vectors import (
+    panel_normal_enu,
+    reflected_direction_enu,
+    sun_direction_enu,
+)
 
 
 def test_panel_length_axis_is_perpendicular_to_facing_azimuth():
@@ -97,6 +103,56 @@ def test_prepared_panel_geometry_matches_original_call():
 
     np.testing.assert_array_equal(prepared[0], expected[0])
     np.testing.assert_allclose(prepared[1], expected[1], rtol=0, atol=0)
+
+
+def test_spatial_candidate_index_preserves_exact_panel_hit_indices():
+    rng = np.random.default_rng(17)
+    azimuth_deg = rng.uniform(0.0, 360.0, 2500)
+    elevation_deg = rng.uniform(-10.0, 85.0, 2500)
+    sun_directions = sun_direction_enu(azimuth_deg, elevation_deg)
+    normal, width_axis, length_axis = panel_axes_enu(98.0, 15.0)
+    reflected_directions = reflected_direction_enu(sun_directions, normal)
+    geometry = prepare_panel_hit_geometry(
+        np.array([1200.0, -2400.0, 40.0]),
+        np.zeros(3),
+        normal,
+        width_axis,
+        length_axis,
+        2.0,
+        4890.0,
+    )
+    beam_radius = 0.00465
+    incidence_cosine = sun_directions @ normal
+
+    full_hits, full_points = finite_panel_hit_mask_prepared(
+        geometry,
+        reflected_directions,
+        beam_radius,
+    )
+    full_hits &= incidence_cosine > 0
+    candidates = spherical_direction_candidate_indices(
+        cKDTree(sun_directions),
+        geometry.center_sun_direction,
+        geometry.angular_span + beam_radius,
+        incidence_cosine,
+    )
+    indexed_hits, indexed_points = finite_panel_hit_mask_prepared(
+        geometry,
+        reflected_directions[candidates],
+        beam_radius,
+    )
+    indexed_hit_indices = candidates[indexed_hits]
+
+    np.testing.assert_array_equal(
+        indexed_hit_indices,
+        np.flatnonzero(full_hits),
+    )
+    np.testing.assert_allclose(
+        indexed_points[indexed_hits],
+        full_points[indexed_hit_indices],
+        rtol=0,
+        atol=0,
+    )
 
 
 def test_solar_angular_radius_accounts_for_grazing_panel_intersections():

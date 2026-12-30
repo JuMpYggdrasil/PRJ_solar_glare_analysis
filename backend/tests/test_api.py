@@ -2,6 +2,7 @@ import base64
 import hashlib
 import io
 import json
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -9,7 +10,9 @@ from pathlib import Path
 import trimesh
 from fastapi.testclient import TestClient
 
+from solar_glare import api as api_module
 from solar_glare.api import app
+from solar_glare.domain.config_bundle import WorkspaceConfigBundle
 
 
 def valid_config_bundle():
@@ -69,6 +72,134 @@ def test_assessment_evidence_requires_an_existing_completed_job():
         )
 
     assert response.status_code == 404
+
+
+def test_job_can_be_cancelled_before_execution(monkeypatch):
+    monkeypatch.setattr(api_module, "_enqueue_job", lambda job_id: None)
+    with TestClient(app) as client:
+        project = client.post("/api/v1/projects", json={"name": "cancel test"})
+        study = client.post(
+            f"/api/v1/projects/{project.json()['id']}/studies",
+            json=valid_study_payload(),
+        )
+        job = client.post(f"/api/v1/studies/{study.json()['id']}/jobs")
+        cancelled = client.post(f"/api/v1/jobs/{job.json()['id']}/cancel")
+        repeated = client.post(f"/api/v1/jobs/{job.json()['id']}/cancel")
+
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+    assert cancelled.json()["error"] == "Cancelled by user."
+    assert repeated.json()["status"] == "cancelled"
+
+
+def test_running_job_is_cancelled_and_partial_artifact_is_removed(monkeypatch):
+    calculation_started = threading.Event()
+
+    def cancellable_calculation(study, artifact_path, assets, progress):
+        partial = artifact_path.with_suffix(artifact_path.suffix + ".partial")
+        partial.parent.mkdir(parents=True, exist_ok=True)
+        partial.write_bytes(b"partial")
+        calculation_started.set()
+        while True:
+            progress(0.5)
+            time.sleep(0.01)
+
+    monkeypatch.setattr(api_module, "calculate_study", cancellable_calculation)
+    with TestClient(app) as client:
+        project = client.post("/api/v1/projects", json={"name": "running cancel"})
+        study = client.post(
+            f"/api/v1/projects/{project.json()['id']}/studies",
+            json=valid_study_payload(),
+        )
+        job = client.post(f"/api/v1/studies/{study.json()['id']}/jobs")
+        job_id = job.json()["id"]
+        assert calculation_started.wait(5)
+
+        cancelled = client.post(f"/api/v1/jobs/{job_id}/cancel")
+        assert cancelled.status_code == 200
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            current = client.get(f"/api/v1/jobs/{job_id}")
+            if not (
+                api_module.DATA_DIR
+                / "artifacts"
+                / f"{job_id}.jsonl.gz.partial"
+            ).exists():
+                break
+            time.sleep(0.02)
+
+    assert current.json()["status"] == "cancelled"
+    assert not (
+        api_module.DATA_DIR / "artifacts" / f"{job_id}.jsonl.gz.partial"
+    ).exists()
+
+
+def test_cancellation_wins_before_worker_marks_job_completed(monkeypatch):
+    calculation_started = threading.Event()
+    calculation_finished = threading.Event()
+    finish_calculation = threading.Event()
+
+    def delayed_completion(study, artifact_path, assets, progress):
+        calculation_started.set()
+        assert finish_calculation.wait(5)
+        artifact_path.parent.mkdir(parents=True, exist_ok=True)
+        artifact_path.write_bytes(b"complete")
+        calculation_finished.set()
+        return {"event_count": 0}
+
+    monkeypatch.setattr(api_module, "calculate_study", delayed_completion)
+    with TestClient(app) as client:
+        project = client.post("/api/v1/projects", json={"name": "completion race"})
+        study = client.post(
+            f"/api/v1/projects/{project.json()['id']}/studies",
+            json=valid_study_payload(),
+        )
+        job = client.post(f"/api/v1/studies/{study.json()['id']}/jobs")
+        job_id = job.json()["id"]
+        assert calculation_started.wait(5)
+        assert client.post(f"/api/v1/jobs/{job_id}/cancel").status_code == 200
+        finish_calculation.set()
+
+        assert calculation_finished.wait(5)
+        deadline = time.monotonic() + 5
+        artifact = api_module.DATA_DIR / "artifacts" / f"{job_id}.jsonl.gz"
+        while time.monotonic() < deadline and artifact.exists():
+            time.sleep(0.02)
+        current = client.get(f"/api/v1/jobs/{job_id}")
+
+    assert current.json()["status"] == "cancelled"
+    assert not artifact.exists()
+
+
+def test_result_endpoints_report_missing_completed_artifact():
+    with TestClient(app) as client:
+        project = client.post("/api/v1/projects", json={"name": "missing artifact"})
+        study = client.post(
+            f"/api/v1/projects/{project.json()['id']}/studies",
+            json=valid_study_payload(),
+        )
+        job = client.post(f"/api/v1/studies/{study.json()['id']}/jobs")
+        job_id = job.json()["id"]
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            current = client.get(f"/api/v1/jobs/{job_id}")
+            if current.json()["status"] in ("completed", "failed"):
+                break
+            time.sleep(0.05)
+        assert current.json()["status"] == "completed", current.json()
+
+        artifact = api_module.DATA_DIR / "artifacts" / f"{job_id}.jsonl.gz"
+        artifact.unlink()
+
+        assert client.get(f"/api/v1/jobs/{job_id}/results").status_code == 409
+        assert client.get(f"/api/v1/jobs/{job_id}/results.csv").status_code == 409
+        assert client.get(
+            f"/api/v1/jobs/{job_id}/results.jsonl.gz"
+        ).status_code == 409
+        assert client.get(
+            f"/api/v1/jobs/{job_id}/assessment-evidence"
+        ).status_code == 409
+        assert client.post(f"/api/v1/jobs/{job_id}/cancel").status_code == 409
 
 
 def test_study_schema_rejects_timezone_naive_timestamps():
@@ -396,6 +527,17 @@ def test_downloadable_example_imports():
         archived_manifest = json.loads(archive.read("manifest.json"))
     expected = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert archived_manifest == expected
+    assert sum(
+        feature["kind"] == "receptor" for feature in expected["features"]
+    ) == 64
+    assert sum(
+        feature["kind"] == "obstacle" for feature in expected["features"]
+    ) == 1
+    obstacle = next(
+        feature for feature in expected["features"]
+        if feature["kind"] == "obstacle"
+    )
+    assert obstacle["obstacle"]["shape"] == "box"
 
     with TestClient(app) as client:
         response = client.post(
@@ -404,7 +546,8 @@ def test_downloadable_example_imports():
         )
     assert response.status_code == 200, response.text
     bundle = response.json()["bundle"]
-    assert bundle == expected
+    normalized = WorkspaceConfigBundle.model_validate(expected).model_dump(mode="json")
+    assert bundle == normalized
     assert response.json()["asset"] is None
 
 

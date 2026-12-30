@@ -990,6 +990,37 @@
       "apertureHeightM": 0.01,
       "panel": null,
       "obstacle": null
+    },
+    {
+      "kind": "receptor",
+      "point": [
+        12.650857141601188,
+        101.15989601203376
+      ],
+      "id": "1d06c03e-82fc-4396-b2b9-7e5ecc781dea",
+      "name": "west1_route_12",
+      "heightAglM": 40,
+      "groundElevationM": 0,
+      "apertureWidthM": 0.01,
+      "apertureHeightM": 0.01
+    },
+    {
+      "kind": "obstacle",
+      "point": [
+        12.6507,
+        101.158
+      ],
+      "id": "c3f77b90-7e7e-46dd-81ec-96a8efb43b07",
+      "name": "obstacle 1",
+      "obstacle": {
+        "shape": "box",
+        "baseHeightAglM": 0,
+        "groundElevationM": 0,
+        "widthM": 10,
+        "lengthM": 200,
+        "heightM": 80,
+        "yawDeg": 0
+      }
     }
   ],
   "mesh": null

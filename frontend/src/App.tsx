@@ -4,7 +4,11 @@ import ObstacleEditor from "./ObstacleEditor";
 import ReflectivityView from "./ReflectivityView";
 import type { ReflectivityCurve } from "./ReflectivityView";
 import { countAxisScale } from "./chartAxes";
-import { generateContourReceptors } from "./contourGrid";
+import {
+  generateContourReceptors,
+  panelSubPanelFootprintsLocal,
+  pointFromLocal,
+} from "./contourGrid";
 import type { ContourGridResult } from "./contourGrid";
 import {
   buildContourLayers,
@@ -458,6 +462,64 @@ function panelLongAxisEndpoints(
   ];
 }
 
+function PanelSubPanelLayout({
+  feature,
+  referenceLatitude,
+  referenceLongitude,
+  keyPrefix,
+}: {
+  feature: MapFeature;
+  referenceLatitude: number;
+  referenceLongitude: number;
+  keyPrefix: string;
+}) {
+  if (feature.kind !== "panel" || !feature.panel) return null;
+  let footprints: [number, number][][];
+  try {
+    footprints = panelSubPanelFootprintsLocal(
+      feature,
+      referenceLatitude,
+      referenceLongitude,
+    );
+  } catch {
+    return null;
+  }
+  return (
+    <>
+      {footprints.map((footprint, index) => {
+        const positions = footprint.map((point) =>
+          pointFromLocal(point, referenceLatitude, referenceLongitude),
+        );
+        return (
+          <Polygon
+            key={`${keyPrefix}-${feature.id}-sub-panel-${index}`}
+            positions={positions}
+            pathOptions={{
+              color: "#8a5a0a",
+              fillColor: index % 2 === 0 ? "#facc15" : "#fde68a",
+              fillOpacity: 0.24,
+              opacity: 0.95,
+              weight: 2,
+              interactive: false,
+            }}
+          >
+            {(index === 0 || index === footprints.length - 1) && (
+              <Tooltip
+                permanent
+                direction="center"
+                className="sub-panel-label"
+                opacity={0.9}
+              >
+                SP{index + 1}
+              </Tooltip>
+            )}
+          </Polygon>
+        );
+      })}
+    </>
+  );
+}
+
 function MapEditor({
   onAdd,
   enabled,
@@ -552,8 +614,8 @@ function settingDefaults(): StudySettings {
 
 function contourSettingDefaults(): ContourSettings {
   return {
-    spacingM: "25",
-    marginM: "50",
+    spacingM: "200",
+    marginM: "2000",
     receiverHeightM: "0",
     maxReceptors: "2500",
     excludeInsidePanels: true,
@@ -1209,6 +1271,24 @@ export default function App() {
     }
   }
 
+  async function cancelAnalysis() {
+    if (!job || !["queued", "running"].includes(job.status)) return;
+    setBusy(true);
+    setError("");
+    try {
+      const cancelled = await apiRequest<ApiJob>(
+        `/api/v1/jobs/${job.id}/cancel`,
+        { method: "POST" },
+      );
+      setJob(cancelled);
+      setMessage("Analysis cancelled. The partial result artifact was discarded.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not cancel analysis.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submitAnalysis(
     receptorsForJob: MapFeature[],
     mode: "standard" | "contour",
@@ -1739,6 +1819,16 @@ export default function App() {
                 <strong>{job.status}</strong> · {Math.round(job.progress * 100)}%
                 {job.status === "running" && <progress max={1} value={job.progress} />}
                 {job.status === "failed" && job.error && <p className="error-message">{job.error}</p>}
+                {["queued", "running"].includes(job.status) && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => void cancelAnalysis()}
+                    disabled={busy}
+                  >
+                    Cancel analysis
+                  </button>
+                )}
               </div>
             )}
             <p className="footnote">Screening only: IEC-derived retinal blue-light and thermal results are not a full IEC classification. Reflected sunlight is outside IEC 62471's stated scope, and source size/spectral inputs are approximate.</p>
@@ -1767,7 +1857,7 @@ export default function App() {
           <section className="map-panel" aria-label="Study map" hidden={workspaceTab !== "map"}>
             <div className="map-legend">
               <span><i className="legend-receptor" /> Receptor outline by group</span>
-              <span><i className="legend-panel" /> PV location</span>
+              <span><i className="legend-panel" /> PV footprint and sub-panel groups</span>
               <span><i className="legend-obstacle" /> Obstacle</span>
             </div>
             <MapContainer center={center} zoom={14} scrollWheelZoom className="map">
@@ -1783,26 +1873,15 @@ export default function App() {
               />
               <MapEditor onAdd={addFeature} enabled={!busy && tool !== "select"} />
               {panels.map((feature) => {
-                const panel = panelPlacementValue(feature);
-                const endpoints = panelLongAxisEndpoints(
-                  feature.point,
-                  panel.lengthM,
-                  panel.azimuthDeg,
-                  panel.tiltDeg,
-                );
-                return endpoints ? (
-                  <Polyline
-                    key={`${feature.id}-length`}
-                    positions={endpoints}
-                    pathOptions={{
-                      color: "#747b76",
-                      opacity: 0.95,
-                      weight: 6,
-                      lineCap: "butt",
-                      interactive: false,
-                    }}
+                return (
+                  <PanelSubPanelLayout
+                    key={`${feature.id}-layout`}
+                    feature={feature}
+                    referenceLatitude={center[0]}
+                    referenceLongitude={center[1]}
+                    keyPrefix="map"
                   />
-                ) : null;
+                );
               })}
               {obstacles.map((feature) => {
                 const footprint = obstacleFootprint(feature, center[0]);
@@ -1896,6 +1975,16 @@ export default function App() {
                   </a>
                 </div>
               )}
+              {job && ["queued", "running"].includes(job.status) && (
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => void cancelAnalysis()}
+                  disabled={busy}
+                >
+                  Cancel analysis
+                </button>
+              )}
             </div>
             {job?.status === "completed" && job.summary && (
               <>
@@ -1983,26 +2072,15 @@ export default function App() {
                             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                           />
                           {panels.map((feature) => {
-                            const panel = panelPlacementValue(feature);
-                            const endpoints = panelLongAxisEndpoints(
-                              feature.point,
-                              panel.lengthM,
-                              panel.azimuthDeg,
-                              panel.tiltDeg,
-                            );
-                            return endpoints ? (
-                              <Polyline
-                                key={`${feature.id}-result-length`}
-                                positions={endpoints}
-                                pathOptions={{
-                                  color: "#747b76",
-                                  opacity: 0.95,
-                                  weight: 6,
-                                  lineCap: "butt",
-                                  interactive: false,
-                                }}
+                            return (
+                              <PanelSubPanelLayout
+                                key={`${feature.id}-result-layout`}
+                                feature={feature}
+                                referenceLatitude={center[0]}
+                                referenceLongitude={center[1]}
+                                keyPrefix="result"
                               />
-                            ) : null;
+                            );
                           })}
                           {obstacles.map((feature) => {
                             const footprint = obstacleFootprint(feature, center[0]);
@@ -2132,26 +2210,15 @@ export default function App() {
                             />
                           ))}
                           {panels.map((feature) => {
-                            const panel = panelPlacementValue(feature);
-                            const endpoints = panelLongAxisEndpoints(
-                              feature.point,
-                              panel.lengthM,
-                              panel.azimuthDeg,
-                              panel.tiltDeg,
-                            );
-                            return endpoints ? (
-                              <Polyline
-                                key={`${feature.id}-contour-length`}
-                                positions={endpoints}
-                                pathOptions={{
-                                  color: "#747b76",
-                                  opacity: 0.95,
-                                  weight: 6,
-                                  lineCap: "butt",
-                                  interactive: false,
-                                }}
+                            return (
+                              <PanelSubPanelLayout
+                                key={`${feature.id}-contour-layout`}
+                                feature={feature}
+                                referenceLatitude={center[0]}
+                                referenceLongitude={center[1]}
+                                keyPrefix="contour"
                               />
-                            ) : null;
+                            );
                           })}
                           {obstacles.map((feature) => {
                             const footprint = obstacleFootprint(feature, center[0]);
@@ -2813,6 +2880,7 @@ export default function App() {
             {!job && <p className="muted">Add map features and run an analysis to view results here.</p>}
             {job && ["queued", "running"].includes(job.status) && <p className="muted">Calculating solar position and receptor geometry…</p>}
             {job?.status === "failed" && <p className="error-message">{job.error ?? "Analysis failed."}</p>}
+            {job?.status === "cancelled" && <p className="muted">{job.error ?? "Analysis cancelled."}</p>}
           </section>
         </div>
       </div>

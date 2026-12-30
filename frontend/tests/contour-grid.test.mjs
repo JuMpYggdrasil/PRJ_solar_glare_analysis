@@ -15,6 +15,7 @@ new Function("module", "exports", javascript)(module, module.exports);
 const {
   generateContourReceptors,
   panelFootprintLocal,
+  panelSubPanelFootprintsLocal,
   pointInPolygon,
   pointFromLocal,
   pointToLocal,
@@ -78,6 +79,23 @@ test("tilted panel footprint uses projected width and rotated axes", () => {
   const north = footprint.map(([, y]) => y);
   assert.ok(Math.abs(Math.max(...east) - Math.min(...east) - 10) < 1e-8);
   assert.ok(Math.abs(Math.max(...north) - Math.min(...north) - 100) < 1e-8);
+});
+
+test("sub-panel footprints split the PV length into contiguous ordered groups", () => {
+  const groups = panelSubPanelFootprintsLocal(panel(), 13, 100);
+  assert.equal(groups.length, 5);
+  for (const group of groups) {
+    const east = group.map(([x]) => x);
+    const north = group.map(([, y]) => y);
+    assert.ok(Math.abs(Math.max(...east) - Math.min(...east) - 20) < 1e-8);
+    assert.ok(Math.abs(Math.max(...north) - Math.min(...north) - 20) < 1e-8);
+  }
+  assert.ok(Math.abs(groups[0][0][1] - (-50)) < 1e-8);
+  assert.ok(Math.abs(groups[4][3][1] - 50) < 1e-8);
+  assert.throws(
+    () => panelSubPanelFootprintsLocal(panel({ subPanelGroups: 0 }), 13, 100),
+    /invalid sub-panel groups/,
+  );
 });
 
 test("orthogonal grid uses margin, deterministic IDs, and receptor parameters", () => {

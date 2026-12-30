@@ -20,7 +20,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, File, HTTPException, Uplo
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -48,6 +48,10 @@ MAX_CONFIG_MANIFEST_BYTES = 1024 * 1024
 executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="solar-analysis")
 active_jobs: set[str] = set()
 active_jobs_lock = threading.Lock()
+
+
+class JobCancelledError(Exception):
+    pass
 
 
 @asynccontextmanager
@@ -188,6 +192,8 @@ def _run_job(job_id: str) -> None:
             if job is None:
                 logger.error("Analysis job %s disappeared before execution", job_id)
                 return
+            if job.status == "cancelled":
+                return
             study_record = session.get(StudyRecord, job.study_id)
             if study_record is None:
                 raise ValueError(f"Study {job.study_id} no longer exists.")
@@ -201,16 +207,26 @@ def _run_job(job_id: str) -> None:
             )
             if missing:
                 raise ValueError(f"Obstacle assets are unavailable: {', '.join(missing)}")
-            job.status = "running"
-            job.progress = max(job.progress, 0.01)
-            job.error = None
+            started = session.execute(
+                update(JobRecord)
+                .where(JobRecord.id == job_id, JobRecord.status == "queued")
+                .values(
+                    status="running",
+                    progress=max(job.progress, 0.01),
+                    error=None,
+                )
+            )
             session.commit()
+            if started.rowcount != 1:
+                return
 
         def update_progress(value: float) -> None:
             with SessionLocal() as session:
                 record = session.get(JobRecord, job_id)
                 if record is None:
                     raise RuntimeError(f"Analysis job {job_id} disappeared during execution.")
+                if record.status == "cancelled":
+                    raise JobCancelledError
                 record.progress = min(max(value, 0.01), 0.99)
                 session.commit()
 
@@ -219,12 +235,24 @@ def _run_job(job_id: str) -> None:
             record = session.get(JobRecord, job_id)
             if record is None:
                 raise RuntimeError(f"Analysis job {job_id} disappeared after calculation.")
-            record.status = "completed"
-            record.progress = 1.0
-            record.summary = summary
-            record.results_artifact = artifact_id
-            record.error = None
+            finished = session.execute(
+                update(JobRecord)
+                .where(JobRecord.id == job_id, JobRecord.status == "running")
+                .values(
+                    status="completed",
+                    progress=1.0,
+                    summary=summary,
+                    results_artifact=artifact_id,
+                    error=None,
+                )
+            )
             session.commit()
+            if finished.rowcount != 1:
+                artifact_path.unlink(missing_ok=True)
+    except JobCancelledError:
+        partial = artifact_path.with_suffix(artifact_path.suffix + ".partial")
+        partial.unlink(missing_ok=True)
+        logger.info("Analysis job %s was cancelled", job_id)
     except Exception as exc:
         logger.exception("Analysis job %s failed", job_id)
         partial = artifact_path.with_suffix(artifact_path.suffix + ".partial")
@@ -245,6 +273,21 @@ def _require_completed_job(job_id: str, session: Session) -> JobRecord:
         detail = record.error or f"Results are not ready (job status: {record.status})."
         raise HTTPException(status_code=409, detail=detail)
     return record
+
+
+def _require_event_artifact(record: JobRecord) -> Path:
+    if not record.results_artifact:
+        raise HTTPException(
+            status_code=409,
+            detail="The completed job's event artifact is unavailable.",
+        )
+    artifact_path = DATA_DIR / "artifacts" / record.results_artifact
+    if not artifact_path.is_file():
+        raise HTTPException(
+            status_code=409,
+            detail="The completed job's event artifact is unavailable.",
+        )
+    return artifact_path
 
 
 def _iter_events(path: Path):
@@ -492,6 +535,26 @@ def get_job(job_id: str, session: Session = Depends(get_session)):
     return _job_read(record)
 
 
+@app.post("/api/v1/jobs/{job_id}/cancel", response_model=JobRead)
+def cancel_job(job_id: str, session: Session = Depends(get_session)):
+    record = session.get(JobRecord, job_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if record.status == "completed":
+        raise HTTPException(status_code=409, detail="Completed jobs cannot be cancelled.")
+    if record.status != "cancelled":
+        if record.status not in ("queued", "running"):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Job cannot be cancelled from status: {record.status}.",
+            )
+        record.status = "cancelled"
+        record.error = "Cancelled by user."
+        session.commit()
+        session.refresh(record)
+    return _job_read(record)
+
+
 @app.get("/api/v1/jobs/{job_id}/assessment-evidence")
 def download_assessment_evidence(
     job_id: str,
@@ -510,12 +573,7 @@ def download_assessment_evidence(
             detail="The completed job's summary is unavailable.",
         )
 
-    artifact_path = DATA_DIR / "artifacts" / record.results_artifact
-    if not artifact_path.is_file():
-        raise HTTPException(
-            status_code=409,
-            detail="The completed job's event artifact is unavailable.",
-        )
+    artifact_path = _require_event_artifact(record)
 
     study = StudyCreate.model_validate(study_record.configuration)
     configuration = study.model_dump(mode="json")
@@ -662,7 +720,7 @@ def get_job_results(
     if not 1 <= limit <= 1000:
         raise HTTPException(status_code=422, detail="Limit must be between 1 and 1000.")
     record = _require_completed_job(job_id, session)
-    artifact_path = DATA_DIR / "artifacts" / record.results_artifact
+    artifact_path = _require_event_artifact(record)
     total = int((record.summary or {}).get("event_count", 0))
     events = []
     for index, event in enumerate(_iter_events(artifact_path)):
@@ -683,7 +741,7 @@ def get_job_results(
 @app.get("/api/v1/jobs/{job_id}/results.csv")
 def download_job_results(job_id: str, session: Session = Depends(get_session)):
     record = _require_completed_job(job_id, session)
-    artifact_path = DATA_DIR / "artifacts" / record.results_artifact
+    artifact_path = _require_event_artifact(record)
     fields = [
         "timestamp",
         "case",
@@ -743,12 +801,7 @@ def download_job_results(job_id: str, session: Session = Depends(get_session)):
 @app.get("/api/v1/jobs/{job_id}/results.jsonl.gz")
 def download_job_event_artifact(job_id: str, session: Session = Depends(get_session)):
     record = _require_completed_job(job_id, session)
-    artifact_path = DATA_DIR / "artifacts" / record.results_artifact
-    if not artifact_path.is_file():
-        raise HTTPException(
-            status_code=409,
-            detail="The completed job's event artifact is unavailable.",
-        )
+    artifact_path = _require_event_artifact(record)
     return FileResponse(
         artifact_path,
         media_type="application/gzip",

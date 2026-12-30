@@ -2,7 +2,9 @@ from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 import pvlib
+from pandas.testing import assert_frame_equal
 
+import solar_glare.calculation.solar as solar_module
 from solar_glare.calculation.solar import compute_solar_series
 from solar_glare.domain.studies import AnalysisInterval, Site
 
@@ -83,3 +85,39 @@ def test_solar_series_uses_explicit_linke_turbidity():
 
     assert result["dni"].iloc[0] == expected
     assert result["dni"].iloc[0] != other_turbidity
+
+
+def test_parallel_solar_inputs_match_serial_results(monkeypatch):
+    site = Site(
+        latitude_deg=13.0,
+        longitude_deg=100.0,
+        timezone="Asia/Bangkok",
+        altitude_m=10,
+        temperature_c=25,
+        linke_turbidity=3.5,
+    )
+    start = datetime(2025, 3, 20, 6, 0, tzinfo=timezone(timedelta(hours=7)))
+    interval = AnalysisInterval(start=start, end=start + timedelta(minutes=30))
+
+    solar_module._compute_solar_series_cached.cache_clear()
+    monkeypatch.setattr(solar_module, "PARALLEL_SOLAR_SAMPLE_THRESHOLD", 100)
+    serial = compute_solar_series(site, interval).data
+    solar_module._compute_solar_series_cached.cache_clear()
+    monkeypatch.setattr(solar_module, "PARALLEL_SOLAR_SAMPLE_THRESHOLD", 0)
+    parallel = compute_solar_series(site, interval).data
+
+    assert_frame_equal(parallel, serial, check_exact=True)
+
+
+def test_solar_series_reuses_cached_inputs_without_exposing_mutable_cache():
+    site = Site(latitude_deg=13.0, longitude_deg=100.0, timezone="Asia/Bangkok")
+    start = datetime(2025, 3, 20, 6, 0, tzinfo=timezone(timedelta(hours=7)))
+    interval = AnalysisInterval(start=start, end=start + timedelta(minutes=5))
+    solar_module._compute_solar_series_cached.cache_clear()
+
+    first = compute_solar_series(site, interval).data
+    first.loc[first.index[0], "dni"] = -1
+    second = compute_solar_series(site, interval).data
+
+    assert second.loc[second.index[0], "dni"] != -1
+    assert solar_module._compute_solar_series_cached.cache_info().hits == 1

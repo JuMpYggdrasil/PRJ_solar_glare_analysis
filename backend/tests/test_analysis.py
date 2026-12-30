@@ -191,6 +191,68 @@ def test_study_analysis_writes_a_reflection_event(tmp_path: Path):
     assert "icnirp thermal elv comparison reuses" in limitations
 
 
+def test_indexed_receptor_grid_matches_full_candidate_scan(
+    tmp_path: Path,
+    monkeypatch,
+):
+    study, _ = _study_with_receptor_on_reflection_path()
+    base_receptor = study.receptors[0]
+    study = study.model_copy(
+        update={
+            "arrays": [
+                study.arrays[0].model_copy(update={"sub_panel_groups": 5})
+            ],
+            "receptors": [
+                base_receptor.model_copy(
+                    update={
+                        "id": f"contour-receptor-{index + 1}",
+                        "name": f"contour_r1_c{index + 1}",
+                    }
+                )
+                for index in range(4)
+            ],
+        }
+    )
+    optimized_artifact = tmp_path / "optimized.jsonl.gz"
+    full_scan_artifact = tmp_path / "full-scan.jsonl.gz"
+
+    optimized = calculate_study(
+        study,
+        optimized_artifact,
+        {},
+        lambda value: None,
+    )
+    original_selector = analysis_module.spherical_direction_candidate_indices
+    monkeypatch.setattr(
+        analysis_module,
+        "spherical_direction_candidate_indices",
+        lambda index, center, radius, incidence_cosine: np.flatnonzero(
+            incidence_cosine > 0
+        ),
+    )
+    full_scan = calculate_study(
+        study,
+        full_scan_artifact,
+        {},
+        lambda value: None,
+    )
+    monkeypatch.setattr(
+        analysis_module,
+        "spherical_direction_candidate_indices",
+        original_selector,
+    )
+
+    with gzip.open(optimized_artifact, "rt", encoding="utf-8") as optimized_events:
+        with gzip.open(full_scan_artifact, "rt", encoding="utf-8") as full_scan_events:
+            assert optimized_events.read() == full_scan_events.read()
+    ignored = {"calculated_at", "performance_profile"}
+    assert {
+        key: value for key, value in optimized.items() if key not in ignored
+    } == {
+        key: value for key, value in full_scan.items() if key not in ignored
+    }
+
+
 def test_night_samples_are_skipped_before_panel_geometry(tmp_path: Path, monkeypatch):
     study, _ = _study_with_receptor_on_reflection_path()
     study = StudyCreate.model_validate(

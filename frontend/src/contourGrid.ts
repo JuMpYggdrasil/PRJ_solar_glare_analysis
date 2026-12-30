@@ -125,6 +125,39 @@ function pointOnSegment(
   return dot <= 0;
 }
 
+export function panelSubPanelFootprintsLocal(
+  feature: MapFeature,
+  referenceLatitude: number,
+  referenceLongitude: number,
+): LocalPoint[][] {
+  if (!feature.panel) {
+    throw new Error(`PV location '${feature.name}' is missing panel settings.`);
+  }
+  const groupCount = feature.panel.subPanelGroups;
+  if (!Number.isInteger(groupCount) || groupCount < 1) {
+    throw new Error(`PV location '${feature.name}' has invalid sub-panel groups.`);
+  }
+  const footprint = panelFootprintLocal(
+    feature,
+    referenceLatitude,
+    referenceLongitude,
+  );
+  return Array.from({ length: groupCount }, (_, index) => {
+    const start = index / groupCount;
+    const end = (index + 1) / groupCount;
+    const pointAt = (first: LocalPoint, second: LocalPoint, ratio: number): LocalPoint => [
+      first[0] + (second[0] - first[0]) * ratio,
+      first[1] + (second[1] - first[1]) * ratio,
+    ];
+    return [
+      pointAt(footprint[0], footprint[3], start),
+      pointAt(footprint[1], footprint[2], start),
+      pointAt(footprint[1], footprint[2], end),
+      pointAt(footprint[0], footprint[3], end),
+    ];
+  });
+}
+
 export function pointInPolygon(
   point: LocalPoint,
   polygon: LocalPoint[],

@@ -1,11 +1,15 @@
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 import pandas as pd
 import pvlib
 
 from solar_glare.domain.studies import AnalysisInterval, Site
+
+PARALLEL_SOLAR_SAMPLE_THRESHOLD = 10_000
 
 
 @dataclass(frozen=True)
@@ -55,37 +59,75 @@ def compute_reference_sun_paths(
     return paths
 
 
-def compute_solar_series(site: Site, interval: AnalysisInterval) -> SolarSeries:
-    """Compute one solar-position/DNI row per minute; interval end is exclusive."""
-    timezone = ZoneInfo(site.timezone)
-    start = interval.start.astimezone(timezone)
-    end = interval.end.astimezone(timezone)
+@lru_cache(maxsize=2)
+def _compute_solar_series_cached(
+    latitude_deg: float,
+    longitude_deg: float,
+    timezone_name: str,
+    altitude_m: float,
+    temperature_c: float,
+    linke_turbidity: float | None,
+    start_value: datetime,
+    end_value: datetime,
+) -> pd.DataFrame:
+    timezone = ZoneInfo(timezone_name)
+    start = start_value.astimezone(timezone)
+    end = end_value.astimezone(timezone)
     times = pd.date_range(start=start, end=end, freq="1min", inclusive="left")
     if times.empty:
         raise ValueError("The interval must include at least one full minute")
 
     location = pvlib.location.Location(
-        latitude=site.latitude_deg,
-        longitude=site.longitude_deg,
-        tz=site.timezone,
-        altitude=site.altitude_m,
-    )
-    position = pvlib.solarposition.get_solarposition(
-        times,
-        latitude=site.latitude_deg,
-        longitude=site.longitude_deg,
-        altitude=site.altitude_m,
-        temperature=site.temperature_c,
-        method="nrel_numpy",
+        latitude=latitude_deg,
+        longitude=longitude_deg,
+        tz=timezone_name,
+        altitude=altitude_m,
     )
     clearsky_options = (
-        {"linke_turbidity": site.linke_turbidity}
-        if site.linke_turbidity is not None
+        {"linke_turbidity": linke_turbidity}
+        if linke_turbidity is not None
         else {}
     )
-    irradiance = location.get_clearsky(times, model="ineichen", **clearsky_options)
+
+    def compute_position():
+        return pvlib.solarposition.get_solarposition(
+            times,
+            latitude=latitude_deg,
+            longitude=longitude_deg,
+            altitude=altitude_m,
+            temperature=temperature_c,
+            method="nrel_numpy",
+        )
+
+    def compute_irradiance():
+        return location.get_clearsky(times, model="ineichen", **clearsky_options)
+
+    if len(times) >= PARALLEL_SOLAR_SAMPLE_THRESHOLD:
+        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="solar-input") as pool:
+            position_future = pool.submit(compute_position)
+            irradiance_future = pool.submit(compute_irradiance)
+            position = position_future.result()
+            irradiance = irradiance_future.result()
+    else:
+        position = compute_position()
+        irradiance = compute_irradiance()
     data = position[["apparent_zenith", "azimuth", "apparent_elevation"]].join(
         irradiance[["dni", "ghi", "dhi"]]
     )
     data.index.name = "timestamp"
-    return SolarSeries(data=data)
+    return data
+
+
+def compute_solar_series(site: Site, interval: AnalysisInterval) -> SolarSeries:
+    """Compute one cached solar-position/DNI row per minute."""
+    data = _compute_solar_series_cached(
+        site.latitude_deg,
+        site.longitude_deg,
+        site.timezone,
+        site.altitude_m,
+        site.temperature_c,
+        site.linke_turbidity,
+        interval.start,
+        interval.end,
+    )
+    return SolarSeries(data=data.copy(deep=True))

@@ -15,6 +15,7 @@ For local development, start the API and frontend with the Windows `start-local.
 - `GET /api/v1/studies/{study_id}`: retrieve the saved configuration.
 - `POST /api/v1/studies/{study_id}/jobs`: queue a local analysis job and return its job ID.
 - `GET /api/v1/jobs/{job_id}`: retrieve job state, progress, summary, and explicit error details.
+- `POST /api/v1/jobs/{job_id}/cancel`: cancel a queued or running job. Repeating the request on an already cancelled job is idempotent; completed jobs cannot be cancelled.
 - `GET /api/v1/jobs/{job_id}/results?offset=0&limit=100`: retrieve a page of timestamped glare events.
 - `GET /api/v1/jobs/{job_id}/results.csv`: stream all glare events as CSV.
 - `GET /api/v1/jobs/{job_id}/results.jsonl.gz`: download the exact compressed JSONL event artifact whose checksum is in the dossier.
@@ -28,7 +29,7 @@ The API schema also accepts optional `contour_grid` settings with explicit bound
 
 Obstacles can be uploaded meshes, boxes, or vertical cylinders. A box has `shape: "box"`, positive finite `width_m`, `length_m`, `height_m`, geographic coordinates, `ground_elevation_m`, `base_height_agl_m`, and `yaw_deg`. At yaw 0° length points north and width east, with yaw increasing clockwise. A cylinder has `shape: "cylinder"`, positive finite `diameter_m` and `height_m`, geographic coordinates, `ground_elevation_m`, and `base_height_agl_m`. It is approximated with 64 sides. Both primitives use their geographic point as the base center, with base elevation equal to ground elevation plus AGL; neither needs an asset. Existing mesh obstacle payloads retain their original format. All obstacles are opaque to intersecting sample rays; partial shading and transparency are not modeled.
 
-Obstacle uploads are limited to 50 MiB and one million triangles. GLTF uploads must embed buffers and images as data URIs; external resources are unsupported. Mesh local coordinates follow glTF's Y-up convention and are converted to ENU Z-up; the placed origin is at the configured ground elevation plus AGL. Yaw is clockwise from north. Jobs write compressed event artifacts in the app-managed data directory. Event endpoints are available only after successful completion.
+Obstacle uploads are limited to 50 MiB and one million triangles. GLTF uploads must embed buffers and images as data URIs; external resources are unsupported. Mesh local coordinates follow glTF's Y-up convention and are converted to ENU Z-up; the placed origin is at the configured ground elevation plus AGL. Yaw is clockwise from north. Jobs write compressed event artifacts in the app-managed data directory. Event endpoints are available only after successful completion. They return `409` when a completed job's managed event artifact is unavailable instead of attempting to read a missing file.
 
 Project/study and asset identifiers are opaque UUIDs. API schemas are independent from UI component models; changes that break stored or external data require a schema/API version change.
 
@@ -42,7 +43,7 @@ The web workspace saves a `.sgap` file as a ZIP containing `manifest.json` and, 
 
 Backend asset IDs are deliberately excluded because they are local to one backend. Version 1 and older manifests are not migrated and are rejected. Missing per-feature PV or receptor settings, unsupported versions, unsafe paths, external GLTF resources, and invalid ranges are errors rather than compatibility fallbacks.
 
-Import accepts `.sgap` or `.zip`, permits only the manifest and the declared obstacle file, validates the configuration and mesh, and assigns a new backend asset ID when a mesh is present. The bundle upload is limited to 52 MiB compressed; the manifest is limited to 1 MiB and embedded meshes retain the existing 50 MiB/one-million-triangle limits. Bundles contain configuration and an optional uploaded mesh, not job summaries or result artifacts. The downloadable example is the full-year 2025 `Map_Ta_Phut_az098_t015` configuration with one PV location and 63 receptors, without obstacles.
+Import accepts `.sgap` or `.zip`, permits only the manifest and the declared obstacle file, validates the configuration and mesh, and assigns a new backend asset ID when a mesh is present. The bundle upload is limited to 52 MiB compressed; the manifest is limited to 1 MiB and embedded meshes retain the existing 50 MiB/one-million-triangle limits. Bundles contain configuration and an optional uploaded mesh, not job summaries or result artifacts. The downloadable example is the full-year 2025 `Map_Ta_Phut_az098_t015` configuration with one PV location, 64 receptors, and one opaque box obstacle.
 
 Existing version 2 box and mesh bundles remain supported. Earlier application releases do not recognize cylinder obstacle data even though the bundle remains version 2.
 
