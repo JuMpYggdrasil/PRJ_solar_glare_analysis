@@ -20,6 +20,7 @@ from solar_glare.calculation.geometry import (
 from solar_glare.calculation.iec62471 import (
     RISK_GROUPS,
     evaluate_glare as evaluate_iec_glare,
+    evaluate_glare_batch as evaluate_iec_glare_batch,
     solar_weighted_reflectivity_array,
     spectral_plot_data,
 )
@@ -384,6 +385,7 @@ def calculate_study(
                             len(parent_candidate_indices),
                         )
 
+                    pending_iec_candidates = []
                     candidate_chunks = np.unique(
                         parent_candidate_indices // CHUNK_SIZE
                     )
@@ -430,7 +432,25 @@ def calculate_study(
                         )
                         profiler.increment("parent_candidate_samples", len(parent_indices))
                         if parent_indices.size:
-                            best_events: dict[int, tuple[dict, float]] = {}
+                            sub_panel_centers = np.asarray(
+                                [
+                                    geometry.center_sun_direction
+                                    for _, geometry in sub_panel_geometries
+                                ]
+                            )
+                            sub_panel_candidate_thresholds = np.asarray(
+                                [
+                                    math.cos(
+                                        geometry.angular_span + beam_radius
+                                    )
+                                    for _, geometry in sub_panel_geometries
+                                ]
+                            )
+                            sub_panel_candidate_masks = (
+                                sun_vectors[parent_indices]
+                                @ sub_panel_centers.T
+                                >= sub_panel_candidate_thresholds
+                            )
                             for sub_panel_index in range(sub_panel_count):
                                 sub_panel_started_at = perf_counter()
                                 sub_panel_center, sub_panel_geometry = (
@@ -440,15 +460,33 @@ def calculate_study(
                                     hit_indices = parent_indices
                                     hit_points = parent_hit_points[hit_indices]
                                 else:
+                                    candidate_local_indices = np.flatnonzero(
+                                        sub_panel_candidate_masks[
+                                            :,
+                                            sub_panel_index,
+                                        ]
+                                    )
+                                    if candidate_local_indices.size == 0:
+                                        profiler.record_duration(
+                                            "sub_panel_geometry",
+                                            sub_panel_started_at,
+                                        )
+                                        continue
                                     sub_panel_hits, sub_panel_hit_points = (
                                         finite_panel_hit_mask_prepared(
                                             sub_panel_geometry,
-                                            reflected[parent_indices],
+                                            reflected[
+                                                parent_indices[
+                                                    candidate_local_indices
+                                                ]
+                                            ],
                                             beam_radius,
                                         )
                                     )
                                     local_indices = np.flatnonzero(sub_panel_hits)
-                                    hit_indices = parent_indices[local_indices]
+                                    hit_indices = parent_indices[
+                                        candidate_local_indices[local_indices]
+                                    ]
                                     hit_points = sub_panel_hit_points[local_indices]
                                 profiler.record_duration(
                                     "sub_panel_geometry", sub_panel_started_at
@@ -520,167 +558,149 @@ def calculate_study(
                                 if hit_indices.size == 0:
                                     continue
 
-                                for local_index, index in enumerate(hit_indices):
-                                    iec_started_at = perf_counter()
-                                    iec_evaluation = evaluate_iec_glare(
-                                        dni_w_m2=dni_values[index],
-                                        incidence_deg=incidence_deg_values[index],
-                                        transmittance=iec_transmittance,
-                                        distance_m=iec_distance_m,
-                                        width_m=array.width_m,
-                                        height_m=array.length_m,
-                                        array=array,
-                                        abs_cos_ref=abs(
+                                abs_cos_ref = np.asarray(
+                                    [
+                                        abs(
                                             float(
                                                 np.dot(
                                                     reflected[index],
                                                     iec_receptor_direction,
                                                 )
                                             )
-                                        ),
-                                        reflectivity=float(
-                                            iec_reflectivity_values[index]
-                                        ),
-                                    )
-                                    profiler.record_duration(
-                                        "iec_evaluation", iec_started_at
-                                    )
-                                    profiler.increment("iec_evaluations")
-                                    event_started_at = perf_counter()
-                                    event = _event_for_hit(
-                                        timestamp=timestamp_values[index],
-                                        case_name=case.name,
-                                        array=array,
-                                        receptor_id=receptor.id,
-                                        azimuth_deg=azimuth_values[index],
-                                        elevation_deg=elevation_values[index],
-                                        dni_w_m2=dni_values[index],
-                                        incidence_deg=incidence_deg_values[index],
-                                        reflectivity=iec_evaluation["iec_reflectivity"],
-                                        transmittance=iec_evaluation[
-                                            "iec_atmospheric_transmittance"
-                                        ],
-                                        distance_m=iec_evaluation["iec_distance_m"],
-                                    )
-                                    event.update(iec_evaluation)
-                                    event["sub_panel_index"] = sub_panel_index
-                                    previous = best_events.get(int(index))
-                                    if (
-                                        previous is None
-                                        or event["reflected_irradiance_w_m2"] > previous[1]
-                                    ):
-                                        best_events[int(index)] = (
-                                            event,
-                                            event["reflected_irradiance_w_m2"],
                                         )
-                                    profiler.record_duration(
-                                        "event_assembly", event_started_at
+                                        for index in hit_indices
+                                    ],
+                                    dtype=np.float64,
+                                )
+                                pending_iec_candidates.extend(
+                                    (
+                                        start + int(index),
+                                        sub_panel_index,
+                                        iec_distance_m,
+                                        iec_transmittance,
+                                        float(abs_cos),
                                     )
+                                    for index, abs_cos in zip(
+                                        hit_indices,
+                                        abs_cos_ref,
+                                    )
+                                )
 
-                            event_lines = []
-                            for index in sorted(best_events):
-                                event = best_events[index][0]
-                                event_lines.append(
-                                    json.dumps(event, separators=(",", ":"))
+                        chunk_fraction = min(stop / len(active_solar), 1.0)
+                        completed = pair_progress + chunk_fraction
+                        progress_started_at = perf_counter()
+                        progress(0.05 + 0.9 * completed / max(total_pairs, 1))
+                        profiler.record_duration("progress_update", progress_started_at)
+
+                    if pending_iec_candidates:
+                        candidate_time_indices = np.asarray(
+                            [
+                                candidate[0]
+                                for candidate in pending_iec_candidates
+                            ],
+                            dtype=np.int64,
+                        )
+                        candidate_distances = np.asarray(
+                            [
+                                candidate[2]
+                                for candidate in pending_iec_candidates
+                            ],
+                            dtype=np.float64,
+                        )
+                        candidate_transmittances = np.asarray(
+                            [
+                                candidate[3]
+                                for candidate in pending_iec_candidates
+                            ],
+                            dtype=np.float64,
+                        )
+                        candidate_abs_cos_ref = np.asarray(
+                            [
+                                candidate[4]
+                                for candidate in pending_iec_candidates
+                            ],
+                            dtype=np.float64,
+                        )
+                        iec_started_at = perf_counter()
+                        iec_evaluations = evaluate_iec_glare_batch(
+                            dni_w_m2=active_dni[candidate_time_indices],
+                            incidence_deg=case_incidence_deg[
+                                candidate_time_indices
+                            ],
+                            transmittance=candidate_transmittances,
+                            distance_m=candidate_distances,
+                            width_m=array.width_m,
+                            height_m=array.length_m,
+                            array=array,
+                            abs_cos_ref=candidate_abs_cos_ref,
+                            reflectivity=case_iec_reflectivity[
+                                candidate_time_indices
+                            ],
+                        )
+                        profiler.record_duration(
+                            "iec_evaluation",
+                            iec_started_at,
+                        )
+                        profiler.increment(
+                            "iec_evaluations",
+                            len(iec_evaluations),
+                        )
+
+                        best_events: dict[int, tuple[dict, float, object]] = {}
+                        for candidate, iec_evaluation in zip(
+                            pending_iec_candidates,
+                            iec_evaluations,
+                        ):
+                            (
+                                time_index,
+                                sub_panel_index,
+                                _,
+                                _,
+                                _,
+                            ) = candidate
+                            event_started_at = perf_counter()
+                            event = _event_for_hit(
+                                timestamp=active_timestamps[time_index],
+                                case_name=case.name,
+                                array=array,
+                                receptor_id=receptor.id,
+                                azimuth_deg=active_azimuth[time_index],
+                                elevation_deg=active_elevation[time_index],
+                                dni_w_m2=active_dni[time_index],
+                                incidence_deg=case_incidence_deg[time_index],
+                                reflectivity=iec_evaluation["iec_reflectivity"],
+                                transmittance=iec_evaluation[
+                                    "iec_atmospheric_transmittance"
+                                ],
+                                distance_m=iec_evaluation["iec_distance_m"],
+                            )
+                            event.update(iec_evaluation)
+                            event["sub_panel_index"] = sub_panel_index
+                            previous = best_events.get(time_index)
+                            if (
+                                previous is None
+                                or event["reflected_irradiance_w_m2"]
+                                > previous[1]
+                            ):
+                                best_events[time_index] = (
+                                    event,
+                                    event["reflected_irradiance_w_m2"],
+                                    active_solar.index[time_index],
                                 )
-                                aggregation_started_at = perf_counter()
-                                pair_events += 1
-                                sub_panel_glare_minutes[event["sub_panel_index"]] += 1
-                                iec_risk_counts[event["iec_risk_eye"]] += 1
-                                iec_blue_branch_counts[event["iec_blue_branch"]] += 1
-                                iec_min_tmax_thermal = (
-                                    event["iec_tmax_thermal_s"]
-                                    if iec_min_tmax_thermal is None
-                                    else min(
-                                        iec_min_tmax_thermal,
-                                        event["iec_tmax_thermal_s"],
-                                    )
-                                )
-                                if event["iec_tmax_blue_s"] is None:
-                                    iec_blue_tmax_unbounded_count += 1
-                                else:
-                                    iec_blue_tmax_finite_count += 1
-                                    iec_min_tmax_blue = (
-                                        event["iec_tmax_blue_s"]
-                                        if iec_min_tmax_blue is None
-                                        else min(
-                                            iec_min_tmax_blue,
-                                            event["iec_tmax_blue_s"],
-                                        )
-                                    )
-                                iec_peak_thermal_radiance = (
-                                    event["iec_thermal_radiance_w_sr_m2"]
-                                    if iec_peak_thermal_radiance is None
-                                    else max(
-                                        iec_peak_thermal_radiance,
-                                        event["iec_thermal_radiance_w_sr_m2"],
-                                    )
-                                )
-                                icnirp_peak_thermal_ratio = (
-                                    event["icnirp_thermal_elv_ratio"]
-                                    if icnirp_peak_thermal_ratio is None
-                                    else max(
-                                        icnirp_peak_thermal_ratio,
-                                        event["icnirp_thermal_elv_ratio"],
-                                    )
-                                )
-                                timestamp = timestamps[index]
-                                hourly_event_counts[timestamp.hour] += 1
-                                date_label = timestamp.strftime("%Y-%m-%d")
-                                daily_event_counts[date_label] = (
-                                    daily_event_counts.get(date_label, 0) + 1
-                                )
-                                half_hour = timestamp.hour * 2 + timestamp.minute // 30
-                                calendar_key = (date_label, half_hour)
-                                calendar_heatmap_counts[calendar_key] = (
-                                    calendar_heatmap_counts.get(calendar_key, 0) + 1
-                                )
-                                azimuth_bin = min(
-                                    int(event["solar_azimuth_deg"] % 360 / 15), 23
-                                )
-                                elevation_bin = min(
-                                    int(event["solar_elevation_deg"] / 5), 17
-                                )
-                                sun_position_counts[elevation_bin, azimuth_bin] += 1
-                                incidence_bin = min(
-                                    max(int(math.floor(event["incidence_deg"])), 0),
-                                    89,
-                                )
-                                incidence_summary = glare_incidence_by_array[
-                                    event["array_id"]
-                                ]
-                                incidence_summary["event_count"] += 1
-                                risk_index = RISK_GROUPS.index(event["iec_risk_eye"])
-                                incidence_summary["risk_counts"][
-                                    event["iec_risk_eye"]
-                                ] += 1
-                                incidence_summary["bin_counts"][incidence_bin][
-                                    risk_index
-                                ] += 1
-                                incidence_summary["minimum_deg"] = (
-                                    event["incidence_deg"]
-                                    if incidence_summary["minimum_deg"] is None
-                                    else min(
-                                        incidence_summary["minimum_deg"],
-                                        event["incidence_deg"],
-                                    )
-                                )
-                                incidence_summary["maximum_deg"] = (
-                                    event["incidence_deg"]
-                                    if incidence_summary["maximum_deg"] is None
-                                    else max(
-                                        incidence_summary["maximum_deg"],
-                                        event["incidence_deg"],
-                                    )
-                                )
-                                irradiance = event["reflected_irradiance_w_m2"]
-                                if irradiance > peak_irradiance:
-                                    peak_irradiance = irradiance
-                                    peak_timestamp = event["timestamp"]
-                                profiler.record_duration(
-                                    "event_aggregation", aggregation_started_at
-                                )
-                            if event_lines:
+                            profiler.record_duration(
+                                "event_assembly",
+                                event_started_at,
+                            )
+
+                        event_lines = []
+                        event_line_chunk = None
+                        for time_index in sorted(best_events):
+                            event, _, timestamp = best_events[time_index]
+                            current_chunk = time_index // CHUNK_SIZE
+                            if (
+                                event_lines
+                                and current_chunk != event_line_chunk
+                            ):
                                 event_write_started_at = perf_counter()
                                 output.write("\n".join(event_lines) + "\n")
                                 profiler.record_duration(
@@ -691,12 +711,118 @@ def calculate_study(
                                     "events_written",
                                     len(event_lines),
                                 )
-
-                        chunk_fraction = min(stop / len(active_solar), 1.0)
-                        completed = pair_progress + chunk_fraction
-                        progress_started_at = perf_counter()
-                        progress(0.05 + 0.9 * completed / max(total_pairs, 1))
-                        profiler.record_duration("progress_update", progress_started_at)
+                                event_lines = []
+                            event_line_chunk = current_chunk
+                            event_lines.append(
+                                json.dumps(event, separators=(",", ":"))
+                            )
+                            aggregation_started_at = perf_counter()
+                            pair_events += 1
+                            sub_panel_glare_minutes[event["sub_panel_index"]] += 1
+                            iec_risk_counts[event["iec_risk_eye"]] += 1
+                            iec_blue_branch_counts[event["iec_blue_branch"]] += 1
+                            iec_min_tmax_thermal = (
+                                event["iec_tmax_thermal_s"]
+                                if iec_min_tmax_thermal is None
+                                else min(
+                                    iec_min_tmax_thermal,
+                                    event["iec_tmax_thermal_s"],
+                                )
+                            )
+                            if event["iec_tmax_blue_s"] is None:
+                                iec_blue_tmax_unbounded_count += 1
+                            else:
+                                iec_blue_tmax_finite_count += 1
+                                iec_min_tmax_blue = (
+                                    event["iec_tmax_blue_s"]
+                                    if iec_min_tmax_blue is None
+                                    else min(
+                                        iec_min_tmax_blue,
+                                        event["iec_tmax_blue_s"],
+                                    )
+                                )
+                            iec_peak_thermal_radiance = (
+                                event["iec_thermal_radiance_w_sr_m2"]
+                                if iec_peak_thermal_radiance is None
+                                else max(
+                                    iec_peak_thermal_radiance,
+                                    event["iec_thermal_radiance_w_sr_m2"],
+                                )
+                            )
+                            icnirp_peak_thermal_ratio = (
+                                event["icnirp_thermal_elv_ratio"]
+                                if icnirp_peak_thermal_ratio is None
+                                else max(
+                                    icnirp_peak_thermal_ratio,
+                                    event["icnirp_thermal_elv_ratio"],
+                                )
+                            )
+                            hourly_event_counts[timestamp.hour] += 1
+                            date_label = timestamp.strftime("%Y-%m-%d")
+                            daily_event_counts[date_label] = (
+                                daily_event_counts.get(date_label, 0) + 1
+                            )
+                            half_hour = timestamp.hour * 2 + timestamp.minute // 30
+                            calendar_key = (date_label, half_hour)
+                            calendar_heatmap_counts[calendar_key] = (
+                                calendar_heatmap_counts.get(calendar_key, 0) + 1
+                            )
+                            azimuth_bin = min(
+                                int(event["solar_azimuth_deg"] % 360 / 15),
+                                23,
+                            )
+                            elevation_bin = min(
+                                int(event["solar_elevation_deg"] / 5),
+                                17,
+                            )
+                            sun_position_counts[elevation_bin, azimuth_bin] += 1
+                            incidence_bin = min(
+                                max(int(math.floor(event["incidence_deg"])), 0),
+                                89,
+                            )
+                            incidence_summary = glare_incidence_by_array[
+                                event["array_id"]
+                            ]
+                            incidence_summary["event_count"] += 1
+                            risk_index = RISK_GROUPS.index(event["iec_risk_eye"])
+                            incidence_summary["risk_counts"][
+                                event["iec_risk_eye"]
+                            ] += 1
+                            incidence_summary["bin_counts"][incidence_bin][
+                                risk_index
+                            ] += 1
+                            incidence_summary["minimum_deg"] = (
+                                event["incidence_deg"]
+                                if incidence_summary["minimum_deg"] is None
+                                else min(
+                                    incidence_summary["minimum_deg"],
+                                    event["incidence_deg"],
+                                )
+                            )
+                            incidence_summary["maximum_deg"] = (
+                                event["incidence_deg"]
+                                if incidence_summary["maximum_deg"] is None
+                                else max(
+                                    incidence_summary["maximum_deg"],
+                                    event["incidence_deg"],
+                                )
+                            )
+                            irradiance = event["reflected_irradiance_w_m2"]
+                            if irradiance > peak_irradiance:
+                                peak_irradiance = irradiance
+                                peak_timestamp = event["timestamp"]
+                            profiler.record_duration(
+                                "event_aggregation",
+                                aggregation_started_at,
+                            )
+                        if event_lines:
+                            event_write_started_at = perf_counter()
+                            output.write("\n".join(event_lines) + "\n")
+                            profiler.record_duration(
+                                "event_artifact_write",
+                                event_write_started_at,
+                            )
+                            profiler.increment("events_written", len(event_lines))
 
                     event_count += pair_events
                     pair_summaries.append(

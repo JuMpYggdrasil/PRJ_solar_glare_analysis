@@ -313,14 +313,36 @@ def test_precomputed_iec_inputs_preserve_artifact_and_summary(
     )
     reference_evaluate = analysis_module.evaluate_iec_glare
 
-    def scalar_evaluate(**kwargs):
-        kwargs.pop("reflectivity", None)
-        return reference_evaluate(**kwargs)
+    def scalar_evaluate_batch(**kwargs):
+        count = len(kwargs["dni_w_m2"])
+        transmittance = np.broadcast_to(
+            np.asarray(kwargs["transmittance"]),
+            (count,),
+        )
+        distance_m = np.broadcast_to(
+            np.asarray(kwargs["distance_m"]),
+            (count,),
+        )
+        results = []
+        for index in range(count):
+            results.append(
+                reference_evaluate(
+                    dni_w_m2=float(kwargs["dni_w_m2"][index]),
+                    incidence_deg=float(kwargs["incidence_deg"][index]),
+                    transmittance=float(transmittance[index]),
+                    distance_m=float(distance_m[index]),
+                    width_m=kwargs["width_m"],
+                    height_m=kwargs["height_m"],
+                    array=kwargs["array"],
+                    abs_cos_ref=float(kwargs["abs_cos_ref"][index]),
+                )
+            )
+        return results
 
     monkeypatch.setattr(
         analysis_module,
-        "evaluate_iec_glare",
-        scalar_evaluate,
+        "evaluate_iec_glare_batch",
+        scalar_evaluate_batch,
     )
     reference = calculate_study(
         study,
@@ -405,15 +427,20 @@ def test_glare_and_iec_use_winning_subpanel_center_distance(tmp_path: Path):
 
 def test_study_summarizes_unbounded_blue_tmax(tmp_path: Path, monkeypatch):
     study, _ = _study_with_receptor_on_reflection_path()
-    evaluate = analysis_module.evaluate_iec_glare
+    evaluate_batch = analysis_module.evaluate_iec_glare_batch
 
     def unbounded_blue_tmax(**kwargs):
-        result = evaluate(**kwargs)
-        result["iec_tmax_blue_s"] = None
-        result["iec_tmax_blue_status"] = "unbounded"
-        return result
+        results = evaluate_batch(**kwargs)
+        for result in results:
+            result["iec_tmax_blue_s"] = None
+            result["iec_tmax_blue_status"] = "unbounded"
+        return results
 
-    monkeypatch.setattr(analysis_module, "evaluate_iec_glare", unbounded_blue_tmax)
+    monkeypatch.setattr(
+        analysis_module,
+        "evaluate_iec_glare_batch",
+        unbounded_blue_tmax,
+    )
     artifact = tmp_path / "unbounded-blue-tmax.jsonl.gz"
 
     summary = calculate_study(study, artifact, {}, lambda _: None)

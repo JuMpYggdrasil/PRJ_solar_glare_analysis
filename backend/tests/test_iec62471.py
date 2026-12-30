@@ -9,6 +9,7 @@ from solar_glare.calculation.iec62471 import (
     _blue_light_assessment,
     _icnirp_thermal_weight,
     evaluate_glare,
+    evaluate_glare_batch,
     solar_weighted_reflectivity_array,
     solar_weighted_reflectivity,
     spectral_weight_factors,
@@ -155,6 +156,45 @@ def test_precomputed_reflectivity_preserves_complete_result():
             inputs["incidence_deg"],
             panel,
         ),
+    )
+
+    assert actual == expected
+
+
+def test_batched_glare_matches_scalar_results_exactly():
+    panel = _synthetic_panel()
+    inputs = {
+        "dni_w_m2": np.array([0.0, 20.0, 735.5, 950.0, 1100.0]),
+        "incidence_deg": np.array([0.0, 12.3, 47.25, 72.1, 89.0]),
+        "transmittance": np.array([1.0, 0.91, 0.83, 0.62, 0.4]),
+        "distance_m": np.array([10.0, 100.0, 1234.5, 3000.0, 8000.0]),
+        "abs_cos_ref": np.array([0.01, 0.25, 0.72, 0.93, 1.0]),
+    }
+    reflectivity = solar_weighted_reflectivity_array(
+        inputs["incidence_deg"],
+        panel,
+    )
+    expected = [
+        evaluate_glare(
+            dni_w_m2=float(inputs["dni_w_m2"][index]),
+            incidence_deg=float(inputs["incidence_deg"][index]),
+            transmittance=float(inputs["transmittance"][index]),
+            distance_m=float(inputs["distance_m"][index]),
+            width_m=2,
+            height_m=100,
+            array=panel,
+            abs_cos_ref=float(inputs["abs_cos_ref"][index]),
+            reflectivity=float(reflectivity[index]),
+        )
+        for index in range(len(reflectivity))
+    ]
+
+    actual = evaluate_glare_batch(
+        **inputs,
+        width_m=2,
+        height_m=100,
+        array=panel,
+        reflectivity=reflectivity,
     )
 
     assert actual == expected

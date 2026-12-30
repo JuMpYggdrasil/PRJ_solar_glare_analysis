@@ -297,6 +297,22 @@ def _risk_group(value: float, limits: tuple[float, float, float]) -> str:
     return "Exempt"
 
 
+def _risk_groups(
+    values: np.ndarray,
+    limits: tuple[np.ndarray, np.ndarray, np.ndarray],
+) -> np.ndarray:
+    exempt, group_1, group_2 = limits
+    return np.select(
+        (
+            values > group_2,
+            values > group_1,
+            values > exempt,
+        ),
+        ("RG3", "RG2", "RG1"),
+        default="Exempt",
+    )
+
+
 def _blue_averaging_angle_rad(duration_s: float) -> float:
     duration = max(float(duration_s), 0.0)
     if duration < 10.0:
@@ -392,6 +408,129 @@ def _blue_light_assessment(
     return risk, lower, "extended_source_radiance"
 
 
+def _blue_averaging_angles_rad(duration_s: np.ndarray | float) -> np.ndarray:
+    duration = np.maximum(np.asarray(duration_s, dtype=np.float64), 0.0)
+    short = np.minimum(
+        IEC_SMALL_SOURCE_RAD,
+        np.maximum(
+            IEC_ALPHA_MIN_RAD,
+            IEC_SMALL_SOURCE_RAD * np.sqrt(duration / 10.0),
+        ),
+    )
+    rising = np.minimum(
+        IEC_ALPHA_MAX_RAD,
+        IEC_SMALL_SOURCE_RAD * np.sqrt(duration / 100.0),
+    )
+    return np.select(
+        (
+            duration < 10.0,
+            duration < 100.0,
+            duration < IEC_BLUE_EXEMPT_DURATION_S,
+        ),
+        (short, IEC_SMALL_SOURCE_RAD, rising),
+        default=IEC_ALPHA_MAX_RAD,
+    )
+
+
+def _blue_radiance_averaged_batch(
+    blue_radiance_w_sr_m2: np.ndarray,
+    alpha_rad: np.ndarray,
+    duration_s: np.ndarray | float,
+) -> np.ndarray:
+    averaging_angle = _blue_averaging_angles_rad(duration_s)
+    dilution = np.minimum(
+        1.0,
+        np.square(alpha_rad / averaging_angle),
+    )
+    return blue_radiance_w_sr_m2 * dilution
+
+
+def _blue_light_assessment_batch(
+    alpha_rad: np.ndarray,
+    blue_radiance_w_sr_m2: np.ndarray,
+    blue_irradiance_w_m2: np.ndarray,
+) -> tuple[np.ndarray, list[float | None], np.ndarray]:
+    count = len(alpha_rad)
+    small_source = alpha_rad < IEC_SMALL_SOURCE_RAD
+    risks = np.full(count, "Exempt", dtype="<U6")
+    tmax: list[float | None] = [None] * count
+    branches = np.where(
+        small_source,
+        "small_source_irradiance",
+        "extended_source_radiance",
+    )
+
+    if np.any(small_source):
+        small_indices = np.flatnonzero(small_source)
+        small_values = blue_irradiance_w_m2[small_indices]
+        risks[small_indices] = _risk_groups(
+            small_values,
+            (
+                np.full_like(small_values, IEC_BLUE_SMALL_STEADY_LIMIT_W_M2),
+                np.full_like(small_values, IEC_BLUE_SMALL_STEADY_LIMIT_W_M2),
+                np.full_like(small_values, 400.0),
+            ),
+        )
+        for index, value in zip(small_indices, small_values):
+            if value > IEC_BLUE_SMALL_STEADY_LIMIT_W_M2:
+                tmax[int(index)] = IEC_BLUE_SMALL_DOSE_J_M2 / float(value)
+
+    extended_indices = np.flatnonzero(~small_source)
+    if extended_indices.size:
+        extended_alpha = alpha_rad[extended_indices]
+        extended_radiance = blue_radiance_w_sr_m2[extended_indices]
+        exempt_radiance = _blue_radiance_averaged_batch(
+            extended_radiance,
+            extended_alpha,
+            IEC_BLUE_EXEMPT_DURATION_S,
+        )
+        group_1_radiance = _blue_radiance_averaged_batch(
+            extended_radiance,
+            extended_alpha,
+            IEC_BLUE_RG1_DURATION_S,
+        )
+        group_2_radiance = _blue_radiance_averaged_batch(
+            extended_radiance,
+            extended_alpha,
+            IEC_BLUE_RG2_DURATION_S,
+        )
+        risks[extended_indices] = np.select(
+            (
+                exempt_radiance <= IEC_BLUE_EXEMPT_RADIANCE_W_SR_M2,
+                group_1_radiance <= IEC_BLUE_RG1_RADIANCE_W_SR_M2,
+                group_2_radiance <= IEC_BLUE_RG2_RADIANCE_W_SR_M2,
+            ),
+            ("Exempt", "RG1", "RG2"),
+            default="RG3",
+        )
+
+        finite = exempt_radiance > IEC_BLUE_EXEMPT_RADIANCE_W_SR_M2
+        finite_indices = extended_indices[finite]
+        if finite_indices.size:
+            lower = np.zeros(len(finite_indices), dtype=np.float64)
+            upper = np.full(
+                len(finite_indices),
+                IEC_BLUE_EXEMPT_DURATION_S,
+                dtype=np.float64,
+            )
+            finite_radiance = blue_radiance_w_sr_m2[finite_indices]
+            finite_alpha = alpha_rad[finite_indices]
+            for _ in range(64):
+                midpoint = (lower + upper) / 2.0
+                radiance = _blue_radiance_averaged_batch(
+                    finite_radiance,
+                    finite_alpha,
+                    midpoint,
+                )
+                below = radiance * midpoint <= IEC_BLUE_TMAX_FACTOR
+                lower = np.where(below, midpoint, lower)
+                upper = np.where(below, upper, midpoint)
+            for index, value in zip(finite_indices, lower):
+                tmax[int(index)] = float(value)
+
+    return risks, tmax, branches
+
+
 def evaluate_glare(
     *,
     dni_w_m2: float,
@@ -461,3 +600,148 @@ def evaluate_glare(
         "icnirp_thermal_elv_ratio": icnirp_ratio,
         "icnirp_thermal_elv_exceeded": bool(icnirp_ratio > 1.0),
     }
+
+
+def evaluate_glare_batch(
+    *,
+    dni_w_m2: np.ndarray,
+    incidence_deg: np.ndarray,
+    transmittance: float | np.ndarray,
+    distance_m: float | np.ndarray,
+    width_m: float,
+    height_m: float,
+    array: PanelArray,
+    abs_cos_ref: np.ndarray,
+    reflectivity: np.ndarray | None = None,
+) -> list[dict]:
+    dni_values = np.asarray(dni_w_m2, dtype=np.float64)
+    incidence_values = np.asarray(incidence_deg, dtype=np.float64)
+    cosine_values = np.asarray(abs_cos_ref, dtype=np.float64)
+    if not (
+        dni_values.shape
+        == incidence_values.shape
+        == cosine_values.shape
+    ):
+        raise ValueError("Batched glare inputs must have matching shapes")
+    if reflectivity is None:
+        reflectivity_values = solar_weighted_reflectivity_array(
+            incidence_values,
+            array,
+        )
+    else:
+        reflectivity_values = np.asarray(reflectivity, dtype=np.float64)
+        if reflectivity_values.shape != dni_values.shape:
+            raise ValueError("Reflectivity must match batched glare inputs")
+    transmittance_values = np.broadcast_to(
+        np.asarray(transmittance, dtype=np.float64),
+        dni_values.shape,
+    )
+    distance_values = np.broadcast_to(
+        np.asarray(distance_m, dtype=np.float64),
+        dni_values.shape,
+    )
+
+    irradiance_w_m2 = (
+        dni_values * reflectivity_values * transmittance_values
+    )
+    alpha_width = np.asarray(
+        [
+            float(
+                np.clip(
+                    width_m
+                    * max(float(cosine), 0.0)
+                    / max(float(distance), 1.0),
+                    IEC_ALPHA_MIN_RAD,
+                    IEC_ALPHA_MAX_RAD,
+                )
+            )
+            for cosine, distance in zip(
+                cosine_values,
+                distance_values,
+            )
+        ],
+        dtype=np.float64,
+    )
+    alpha_height = np.asarray(
+        [
+            float(
+                np.clip(
+                    height_m / max(float(distance), 1.0),
+                    IEC_ALPHA_MIN_RAD,
+                    IEC_ALPHA_MAX_RAD,
+                )
+            )
+            for distance in distance_values
+        ],
+        dtype=np.float64,
+    )
+    alpha = (alpha_width + alpha_height) / 2.0
+    radiance = irradiance_w_m2 / SUN_SOLID_ANGLE_SR
+    weights = spectral_weight_factors()
+    thermal_radiance = radiance * weights["k_thermal_iec"]
+    blue_radiance = radiance * weights["k_blue"]
+    blue_irradiance = irradiance_w_m2 * weights["k_blue"]
+    thermal_risks = _risk_groups(
+        thermal_radiance,
+        (
+            IEC_THERMAL_ELV_FACTOR / alpha,
+            IEC_THERMAL_ELV_FACTOR / alpha,
+            71_000.0 / alpha,
+        ),
+    )
+    blue_risks, blue_tmax, blue_branches = _blue_light_assessment_batch(
+        alpha,
+        blue_radiance,
+        blue_irradiance,
+    )
+    ranks = np.vectorize(_RISK_RANK.__getitem__, otypes=[int])
+    eye_risks = np.where(
+        ranks(thermal_risks) >= ranks(blue_risks),
+        thermal_risks,
+        blue_risks,
+    )
+    thermal_tmax = (
+        IEC_THERMAL_TMAX_FACTOR
+        / np.maximum(thermal_radiance * alpha, 1e-12)
+    ) ** 4
+    icnirp_radiance = radiance * weights["k_thermal_icnirp"]
+    icnirp_elv = ICNIRP_THERMAL_ELV_FACTOR / alpha
+    icnirp_ratio = icnirp_radiance / icnirp_elv
+
+    return [
+        {
+            "iec_reflectivity": float(reflectivity_values[index]),
+            "iec_reflected_irradiance_w_m2": float(
+                irradiance_w_m2[index]
+            ),
+            "iec_atmospheric_transmittance": float(
+                transmittance_values[index]
+            ),
+            "iec_distance_m": float(distance_values[index]),
+            "iec_alpha_rad": float(alpha[index]),
+            "iec_radiance_w_sr_m2": float(radiance[index]),
+            "iec_thermal_radiance_w_sr_m2": float(
+                thermal_radiance[index]
+            ),
+            "iec_blue_radiance_w_sr_m2": float(blue_radiance[index]),
+            "iec_blue_irradiance_w_m2": float(blue_irradiance[index]),
+            "iec_blue_branch": str(blue_branches[index]),
+            "iec_risk_thermal": str(thermal_risks[index]),
+            "iec_risk_blue": str(blue_risks[index]),
+            "iec_risk_eye": str(eye_risks[index]),
+            "iec_tmax_thermal_s": float(thermal_tmax[index]),
+            "iec_tmax_blue_s": blue_tmax[index],
+            "iec_tmax_blue_status": (
+                "finite" if blue_tmax[index] is not None else "unbounded"
+            ),
+            "icnirp_thermal_radiance_w_sr_m2": float(
+                icnirp_radiance[index]
+            ),
+            "icnirp_thermal_elv_w_sr_m2": float(icnirp_elv[index]),
+            "icnirp_thermal_elv_ratio": float(icnirp_ratio[index]),
+            "icnirp_thermal_elv_exceeded": bool(
+                icnirp_ratio[index] > 1.0
+            ),
+        }
+        for index in range(len(dni_values))
+    ]
