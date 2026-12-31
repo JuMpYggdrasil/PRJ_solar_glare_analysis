@@ -3167,6 +3167,11 @@ export default function App() {
                       })
                     }
                   />
+                  <small className="field-guidance">
+                    Set enough groups so each sub-panel is shorter than 4% of the
+                    nearest receptor-to-PV distance: PV length ÷ groups &lt; 0.04 ×
+                    nearest distance.
+                  </small>
                 </label>
                 <label>Slope error (rad)
                   <input
