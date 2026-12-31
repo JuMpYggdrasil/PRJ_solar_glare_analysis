@@ -423,6 +423,9 @@ def test_glare_and_iec_use_winning_subpanel_center_distance(tmp_path: Path):
     assert event["reflected_irradiance_w_m2"] == pytest.approx(
         event["iec_reflected_irradiance_w_m2"]
     )
+    heatmap_cell = summary["calendar_heatmap_iec"][0]
+    assert heatmap_cell["risk"] in ("Exempt", "RG1", "RG2", "RG3")
+    assert sum(heatmap_cell["risk_counts"].values()) >= 1
 
 
 def test_study_summarizes_unbounded_blue_tmax(tmp_path: Path, monkeypatch):
@@ -466,7 +469,22 @@ def test_arc_reduces_normal_incidence_reflectivity_and_atmosphere_attenuates():
 
     assert 0 < arc < bare < 1
     assert _atmospheric_transmittance(study, 1000) == 1
-    assert 0 < _atmospheric_transmittance(attenuated_study, 1000) < 1
+    assert _atmospheric_transmittance(attenuated_study, 1000) == pytest.approx(
+        math.exp(-3.91 / attenuated_study.visibility_km)
+    )
+
+
+def test_spectral_beer_lambert_attenuates_more_realistically_across_spectrum():
+    study, _ = _study_with_receptor_on_reflection_path()
+    spectral = study.model_copy(
+        update={"atmospheric_attenuation": "spectral_beer_lambert"}
+    )
+    shorter = _atmospheric_transmittance(spectral, 1000.0)
+    longer = _atmospheric_transmittance(spectral, 5000.0)
+    clearer = spectral.model_copy(update={"visibility_km": 100.0})
+
+    assert 0 < longer < shorter < 1
+    assert _atmospheric_transmittance(clearer, 1000.0) > shorter
 
 
 def test_obstacle_mesh_blocks_the_reflected_path(tmp_path: Path):

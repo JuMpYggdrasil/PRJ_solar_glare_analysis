@@ -14,7 +14,7 @@ export interface StudySettings {
   start: string;
   end: string;
   minimumDni: string;
-  attenuation: "none" | "beer_lambert";
+  attenuation: "none" | "beer_lambert" | "spectral_beer_lambert";
   visibility: string;
   attenuationWavelength: string;
   receptorHeight: string;
@@ -44,6 +44,13 @@ export function validateConfigBundle(bundle: WorkspaceConfigBundle): void {
     throw new Error("Only study configuration bundle version 2 is supported.");
   }
   const { settings } = bundle;
+  if (
+    settings.attenuation !== "none" &&
+    settings.attenuation !== "beer_lambert" &&
+    settings.attenuation !== "spectral_beer_lambert"
+  ) {
+    throw new Error("Setting 'attenuation' has an unsupported model.");
+  }
   if (!settings.projectName.trim() || !settings.caseName.trim()) {
     throw new Error("Project and case names are required.");
   }

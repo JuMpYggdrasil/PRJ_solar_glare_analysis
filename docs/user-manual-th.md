@@ -26,6 +26,8 @@
 
 Glass type มี 2 แบบ: **Smooth glass** ใช้ Fresnel ที่ผิว air/glass ส่วน **Smooth glass with ARC** เพิ่มชั้น anti-reflection coating แบบ quarter-wave โดยหนาชั้นประมาณ `design wavelength / (4 × ARC index)` และคำนึงถึงการรบกวนระหว่างแสงสะท้อนจาก air/ARC และ ARC/substrate ค่า ARC index ตั้งต้นที่พอประมาณได้จากรากที่สองของ substrate index แต่ควรใช้ค่าจริงของผู้ผลิต ผล ARC ดีสุดใกล้ design wavelength และไม่คงที่ทุก wavelength หรือมุมรับแสง
 
+**Atmospheric attenuation** มี 3 แบบ: **None** ไม่มีการลดทอนตามบรรยากาศ, **Beer–Lambert** แบบ wavelength เดียวเดิม และ **Spectral Beer–Lambert** ที่ใช้สมการ Kruse–Kim เดียวกันแต่คำนวณทุก wavelength ช่วง 320–2500 nm แล้วเฉลี่ยตามสเปกตรัมอ้างอิงดวงอาทิตย์ โหมด spectral ไม่ใช้ค่าจากช่อง **Attenuation wavelength**
+
 ## 3. เพิ่ม obstacle ทึบแสง
 
 1. ที่ **Obstacle shape** เลือก **Opaque box**, **Opaque cylinder** หรือ **Uploaded mesh** การเปลี่ยนชนิดจะกลับไปที่ **Select / pan**
@@ -59,6 +61,8 @@ GLB/GLTF ต้องเป็นไฟล์ที่รองรับ โด�
 1. ตรวจ study และ obstacle แล้วกด **Run analysis** รอจน job เสร็จ หากไม่สำเร็จให้ตรวจข้อความ error บนหน้าจอ ขณะ job อยู่ในสถานะ queued หรือ running สามารถกด **Cancel analysis** ได้ที่ workspace หรือหัวข้อ Results; การยกเลิกจะลบ partial artifact และ job ที่ completed แล้วยกเลิกไม่ได้
 2. ดู **Results > Overview** สำหรับจำนวนเหตุการณ์และ glare minutes ของแต่ละ case/receptor และดูรายละเอียดใน **Events**, **Site map**, **Reflectivity** หรือแท็บอื่นตามต้องการ
 3. ดาวน์โหลด **CSV**, **Raw events** และ **Evidence dossier (JSON)** ตามความจำเป็น โดย dossier เป็นข้อมูลประกอบการตรวจสอบ ไม่ใช่ใบรับรอง
+
+ใน **Results > Time patterns** มี heatmap จำนวนเหตุการณ์และ heatmap IEC อีกหนึ่งกราฟ โดยทั้งคู่ใช้วันเป็นแกน X และเวลาในพื้นที่แบบช่วงละ 30 นาทีเป็นแกน Y กราฟ IEC ใช้สีตามระดับสูงสุดที่เกิดจริงในแต่ละช่วง ได้แก่ Exempt, RG1, RG2 และ RG3 พร้อม tooltip แสดงจำนวนของแต่ละระดับ หาก job เก่าไม่มีข้อมูล heatmap IEC ให้รัน analysis ใหม่
 
 หากแก้ draft หลังรันเสร็จ **Results > Site map** จะแสดง features ปัจจุบัน ซึ่งอาจไม่ตรงกับข้อมูลที่ใช้รัน job เดิม ส่วนผลและ dossier ยังอ้างอิง study ที่ส่งไปเดิม ต้องรันใหม่เพื่อวิเคราะห์ตำแหน่งที่แก้แล้ว
 

@@ -103,6 +103,13 @@ interface CalendarHeatmapCell {
   count: number;
 }
 
+interface CalendarIecHeatmapCell {
+  date: string;
+  half_hour: number;
+  risk: (typeof IEC_RISK_GROUPS)[number];
+  risk_counts: Record<(typeof IEC_RISK_GROUPS)[number], number>;
+}
+
 interface SunPathPoint {
   timestamp: string;
   day_of_year: number;
@@ -152,6 +159,7 @@ interface JobSummary {
   hourly_event_counts: number[];
   daily_event_counts?: DailyEventCount[];
   calendar_heatmap?: CalendarHeatmapCell[];
+  calendar_heatmap_iec?: CalendarIecHeatmapCell[];
   sun_path_points?: SunPathPoint[];
   sun_path_reference_days?: SunPathReferenceDay[];
   sun_position_counts?: number[][];
@@ -859,6 +867,7 @@ export default function App() {
   const dailyAxis = countAxisScale(maxDailyCount);
   const heatmapCells = job?.summary?.calendar_heatmap ?? [];
   const maxHeatmapCount = Math.max(1, ...heatmapCells.map((cell) => cell.count));
+  const iecHeatmapCells = job?.summary?.calendar_heatmap_iec ?? [];
   const heatmapPlotWidth = Math.max(500, dailyCounts.length * 2);
   const heatmapCellWidth = heatmapPlotWidth / Math.max(1, dailyCounts.length);
   const sunPositionCounts = job?.summary?.sun_position_counts ?? [];
@@ -1780,13 +1789,35 @@ export default function App() {
                   <label>Linke turbidity (optional; blank uses pvlib lookup)<input type="number" min="0.001" step="any" value={settings.linkeTurbidity ?? ""} onChange={(event) => updateSetting("linkeTurbidity", event.target.value)} /></label>
                   <label>Minimum DNI (W/m²)<input type="number" min="0" step="any" value={settings.minimumDni} onChange={(event) => updateSetting("minimumDni", event.target.value)} /></label>
                   <label>Atmospheric attenuation
-                    <select value={settings.attenuation} onChange={(event) => updateSetting("attenuation", event.target.value as StudySettings["attenuation"])}>
+                    <select
+                      value={settings.attenuation}
+                      aria-describedby="attenuation-model-help"
+                      onChange={(event) => updateSetting("attenuation", event.target.value as StudySettings["attenuation"])}
+                    >
                       <option value="none">None</option>
                       <option value="beer_lambert">Beer–Lambert</option>
+                      <option value="spectral_beer_lambert">Spectral Beer–Lambert</option>
                     </select>
+                    <small className="attenuation-model-help" id="attenuation-model-help">
+                      <span><strong>None:</strong> No atmospheric loss after reflection.</span>
+                      <span><strong>Beer–Lambert:</strong> Uses visibility and one selected wavelength. Fast, simple, and closest to the original calculation.</span>
+                      <span><strong>Spectral Beer–Lambert:</strong> Applies the same Kruse–Kim Beer–Lambert model across 320–2500 nm and weights the result by the packaged solar spectrum.</span>
+                    </small>
                   </label>
                   <label>Visibility (km)<input type="number" min="0.01" step="any" value={settings.visibility} onChange={(event) => updateSetting("visibility", event.target.value)} /></label>
-                  <label>Attenuation wavelength (nm)<input type="number" min="0.01" step="any" value={settings.attenuationWavelength} onChange={(event) => updateSetting("attenuationWavelength", event.target.value)} /></label>
+                  <label>Attenuation wavelength (nm)
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="any"
+                      value={settings.attenuationWavelength}
+                      disabled={settings.attenuation === "spectral_beer_lambert"}
+                      onChange={(event) => updateSetting("attenuationWavelength", event.target.value)}
+                    />
+                    {settings.attenuation === "spectral_beer_lambert" && (
+                      <small className="field-guidance">Not used: spectral mode integrates all wavelengths from 320–2500 nm.</small>
+                    )}
+                  </label>
                   <label>Default receptor height AGL (m)<input type="number" min="0" step="any" value={settings.receptorHeight} onChange={(event) => updateSetting("receptorHeight", event.target.value)} /></label>
                 </div>
               </details>
@@ -2450,6 +2481,93 @@ export default function App() {
                           <p className="axis-caption">X: date · Y: site-local time in 30-minute bins · color: 0–{maxHeatmapCount.toLocaleString()} pair-events per bin</p>
                         </>
                       ) : <p className="muted">No time-pattern data is available.</p>}
+                    </div>
+                    <div className="chart-card">
+                      <h3>IEC risk heatmap · date × local time</h3>
+                      <p className="muted">Each cell shows the worst IEC-derived risk that actually occurred in that 30-minute local-time bin.</p>
+                      {dailyCounts.length > 0 && iecHeatmapCells.length > 0 ? (
+                        <>
+                          <div className="heatmap-scroll">
+                            <svg
+                              className="calendar-heatmap"
+                              viewBox={`0 0 ${58 + heatmapPlotWidth} 160`}
+                              role="img"
+                              aria-label="Worst IEC-derived risk by date and half-hour of local time"
+                            >
+                              {[0, 6, 12, 18, 24].map((hour) => {
+                                const y = 8 + (24 - hour) * 6;
+                                return (
+                                  <g key={hour}>
+                                    <line
+                                      x1="48"
+                                      x2={50 + heatmapPlotWidth}
+                                      y1={y}
+                                      y2={y}
+                                      className="heatmap-grid-line"
+                                    />
+                                    <text
+                                      x="42"
+                                      y={y + 3}
+                                      textAnchor="end"
+                                      className="heatmap-y-label"
+                                    >
+                                      {String(hour).padStart(2, "0")}:00
+                                    </text>
+                                  </g>
+                                );
+                              })}
+                              <text
+                                x="8"
+                                y="80"
+                                textAnchor="middle"
+                                className="heatmap-y-title"
+                                transform="rotate(-90 8 80)"
+                              >
+                                Local time
+                              </text>
+                              {iecHeatmapCells.map((cell) => {
+                                const dayIndex = dailyCounts.findIndex((day) => day.date === cell.date);
+                                if (dayIndex < 0) return null;
+                                return (
+                                  <rect
+                                    key={`${cell.date}-${cell.half_hour}`}
+                                    x={50 + dayIndex * heatmapCellWidth}
+                                    y={8 + (47 - cell.half_hour) * 3}
+                                    width={heatmapCellWidth}
+                                    height="3"
+                                    fill={IEC_RISK_COLORS[cell.risk]}
+                                  >
+                                    <title>
+                                      {`${cell.date} · ${String(Math.floor(cell.half_hour / 2)).padStart(2, "0")}:${cell.half_hour % 2 ? "30" : "00"} · worst ${cell.risk} · Exempt ${cell.risk_counts.Exempt}, RG1 ${cell.risk_counts.RG1}, RG2 ${cell.risk_counts.RG2}, RG3 ${cell.risk_counts.RG3}`}
+                                    </title>
+                                  </rect>
+                                );
+                              })}
+                            </svg>
+                          </div>
+                          <div
+                            className="heatmap-x-axis"
+                            style={{ gridTemplateColumns: `repeat(${Math.max(1, dailyCounts.length)}, minmax(0, 1fr))` }}
+                          >
+                            {dailyCounts.map((day) => {
+                              const date = new Date(`${day.date}T00:00:00`);
+                              return (
+                                <span key={day.date}>
+                                  {date.getDate() === 1
+                                    ? date.toLocaleString("en-US", { month: "short" })
+                                    : ""}
+                                </span>
+                              );
+                            })}
+                          </div>
+                          <div className="iec-heatmap-legend" aria-label="IEC risk colors">
+                            {IEC_RISK_GROUPS.map((risk) => (
+                              <span key={risk}><i style={{ background: IEC_RISK_COLORS[risk] }} />{risk}</span>
+                            ))}
+                          </div>
+                          <p className="axis-caption">X: date · Y: site-local time in 30-minute bins · color: worst IEC-derived risk in each populated bin</p>
+                        </>
+                      ) : <p className="muted">No IEC risk heatmap data is available. Rerun the analysis to generate it.</p>}
                     </div>
                     <div className="chart-card">
                       <h3>Daily glare duration</h3>

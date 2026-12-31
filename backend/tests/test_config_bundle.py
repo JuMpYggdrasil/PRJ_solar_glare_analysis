@@ -80,6 +80,15 @@ def test_workspace_config_bundle_accepts_panel_agl_height():
     assert parsed.features[0].heightAglM == 10
 
 
+def test_workspace_config_bundle_accepts_spectral_beer_lambert():
+    bundle = valid_bundle()
+    bundle["settings"]["attenuation"] = "spectral_beer_lambert"
+
+    parsed = WorkspaceConfigBundle.model_validate(bundle)
+
+    assert parsed.settings.attenuation == "spectral_beer_lambert"
+
+
 def test_workspace_config_bundle_rejects_previous_schema_version():
     bundle = valid_bundle()
     bundle["schemaVersion"] = 1

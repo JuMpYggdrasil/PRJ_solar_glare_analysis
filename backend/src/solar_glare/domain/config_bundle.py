@@ -21,7 +21,7 @@ class WorkspaceSettings(StrictModel):
     start: str
     end: str
     minimumDni: str
-    attenuation: Literal["none", "beer_lambert"]
+    attenuation: Literal["none", "beer_lambert", "spectral_beer_lambert"]
     visibility: str
     attenuationWavelength: str
     receptorHeight: str

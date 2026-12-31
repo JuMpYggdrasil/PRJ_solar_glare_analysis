@@ -152,7 +152,9 @@ class StudyCreate(StrictModel):
     site: Site
     interval: AnalysisInterval
     minimum_dni_w_m2: float = Field(default=20, ge=0)
-    atmospheric_attenuation: Literal["none", "beer_lambert"] = "none"
+    atmospheric_attenuation: Literal[
+        "none", "beer_lambert", "spectral_beer_lambert"
+    ] = "none"
     visibility_km: float = Field(default=20, gt=0)
     attenuation_wavelength_nm: float = Field(default=550, gt=0)
     arrays: list[PanelArray] = Field(min_length=1)

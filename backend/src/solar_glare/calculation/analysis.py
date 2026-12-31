@@ -9,6 +9,9 @@ from typing import Callable
 import numpy as np
 from scipy.spatial import cKDTree
 
+from solar_glare.calculation.atmosphere import (
+    spectral_beer_lambert_transmittance,
+)
 from solar_glare.calculation.geometry import (
     enu_from_latlon,
     finite_panel_hit_mask_prepared,
@@ -39,7 +42,7 @@ from solar_glare.domain.studies import BoxObstacle, CylinderObstacle, PanelArray
 
 SOLAR_RADIUS_RAD = 9.3e-3 / 2.0
 CHUNK_SIZE = 10_000
-MODEL_VERSION = "glare-geometry-0.9-iec62471"
+MODEL_VERSION = "glare-geometry-0.10-iec62471"
 _RISK_GROUP_RANK = {group: rank for rank, group in enumerate(RISK_GROUPS)}
 
 
@@ -107,6 +110,11 @@ def _unpolarized_interface(
 def _atmospheric_transmittance(study: StudyCreate, distance_m: float) -> float:
     if study.atmospheric_attenuation == "none":
         return 1.0
+    if study.atmospheric_attenuation == "spectral_beer_lambert":
+        return spectral_beer_lambert_transmittance(
+            distance_m,
+            study.visibility_km,
+        )
     visibility = study.visibility_km
     if visibility > 50:
         exponent = 1.6
@@ -210,6 +218,7 @@ def calculate_study(
     hourly_event_counts = [0] * 24
     daily_event_counts: dict[str, int] = {}
     calendar_heatmap_counts: dict[tuple[str, int], int] = {}
+    calendar_heatmap_risks: dict[tuple[str, int], dict[str, int]] = {}
     sun_position_counts = np.zeros((18, 24), dtype=np.int64)
     glare_incidence_by_array = {
         array.id: {
@@ -767,6 +776,13 @@ def calculate_study(
                             calendar_heatmap_counts[calendar_key] = (
                                 calendar_heatmap_counts.get(calendar_key, 0) + 1
                             )
+                            if calendar_key not in calendar_heatmap_risks:
+                                calendar_heatmap_risks[calendar_key] = dict.fromkeys(
+                                    RISK_GROUPS, 0
+                                )
+                            calendar_heatmap_risks[calendar_key][
+                                event["iec_risk_eye"]
+                            ] += 1
                             azimuth_bin = min(
                                 int(event["solar_azimuth_deg"] % 360 / 15),
                                 23,
@@ -974,6 +990,22 @@ def calculate_study(
             {"date": date_label, "half_hour": half_hour, "count": count}
             for (date_label, half_hour), count in sorted(calendar_heatmap_counts.items())
         ],
+        "calendar_heatmap_iec": [
+            {
+                "date": date_label,
+                "half_hour": half_hour,
+                "risk": max(
+                    RISK_GROUPS,
+                    key=lambda group: (
+                        _RISK_GROUP_RANK[group] if risk_counts[group] else -1
+                    ),
+                ),
+                "risk_counts": risk_counts,
+            }
+            for (date_label, half_hour), risk_counts in sorted(
+                calendar_heatmap_risks.items()
+            )
+        ],
         "sun_path_points": sun_path_points,
         "sun_path_reference_days": sun_path_reference_days,
         "sun_position_counts": sun_position_counts.tolist(),
@@ -1006,12 +1038,28 @@ def calculate_study(
             else "solar-weighted unpolarized Fresnel with quarter-wave ARC"
         ),
         "atmospheric_attenuation": study.atmospheric_attenuation,
+        "atmospheric_attenuation_model": (
+            {
+                "name": "spectral_beer_lambert_kruse_kim",
+                "spectral_band_nm": [320.0, 2500.0],
+                "visibility_km": study.visibility_km,
+            }
+            if study.atmospheric_attenuation == "spectral_beer_lambert"
+            else {
+                "name": (
+                    "none"
+                    if study.atmospheric_attenuation == "none"
+                    else "beer_lambert_kruse_kim"
+                ),
+                "wavelength_nm": study.attenuation_wavelength_nm,
+            }
+        ),
         "limitations": [
             "IEC 62471 risk groups and allowed exposure times are screening outputs, not an independently validated or certified safety assessment.",
             "IEC 62471 applies to electrically powered incoherent broadband sources; reflected sunlight from PV is outside its stated scope, so these labels are IEC-derived screening analogies, not an IEC classification.",
             "Only retinal blue-light and retinal thermal channels are calculated; actinic UV, near-UV, ocular IR, weak-visual-stimulus retinal thermal, and skin hazards are not assessed.",
             "IEC alpha uses the parent array dimensions and winning-sub-panel-center distance, not measured 50%-emission boundaries of the reflected apparent source; IEC and ICNIRP outputs can be highly source-size sensitive.",
-            "Spectral weighting uses a reference spectrum, solar-weighted reflectance, and one configured attenuation wavelength; wavelength-dependent reflectance and path transmittance are not integrated jointly.",
+            "Beer-Lambert uses one configured attenuation wavelength. Spectral Beer-Lambert averages wavelength-dependent Kruse-Kim transmittance over 320-2500 nm, but wavelength-dependent reflectance, path transmission, and hazard weighting are not integrated jointly.",
             "Blue-light tmax and risk groups use IEC small-source irradiance or extended-source radiance branches with duration-dependent averaging; no finite tmax is returned as null, and the chart cap is presentation-only.",
             "The ICNIRP thermal ELV comparison reuses the IEC-derived alpha and its bounds instead of independently applying ICNIRP source-size rules.",
             "Glare-event and IEC reflectivity use the same solar-weighted Fresnel/ARC model; wavelength-dependent module reflectance measurements are not supplied.",
