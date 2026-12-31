@@ -1453,9 +1453,21 @@ export default function App() {
   return (
     <main className="shell">
       <header className="topbar">
-        <div>
-          <p className="eyebrow">SOLAR GLARE ANALYSIS</p>
-          <h1>Study workspace</h1>
+        <div className="brand">
+          <svg
+            className="brand-logo"
+            viewBox="0 0 48 48"
+            role="img"
+            aria-label="Abstract solar glare logo"
+          >
+            <circle cx="12" cy="11" r="5" fill="currentColor" />
+            <path d="M17 15 27 26 39 16" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M14 30h21l6 12H8Z" fill="#24633d" />
+          </svg>
+          <div>
+            <p className="eyebrow">SOLAR GLARE ANALYSIS</p>
+            <h1>Study workspace</h1>
+          </div>
         </div>
         <span className={apiStatus === "API connected" ? "api-status good" : "api-status"}>
           {apiStatus}
